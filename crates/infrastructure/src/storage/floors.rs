@@ -30,10 +30,7 @@ impl SqliteFloorStore {
             schema.create_table_from_entity(room::Entity),
         ] {
             table.if_not_exists();
-            connection
-                .execute(backend.build(&table))
-                .await
-                .map_err(storage)?;
+            connection.execute(&table).await.map_err(storage)?;
         }
         add_map_version(connection).await
     }
@@ -177,7 +174,7 @@ impl FloorStorePort for SqliteFloorStore {
 async fn add_map_version(connection: &DatabaseConnection) -> Result<(), AppError> {
     let backend = connection.get_database_backend();
     let columns = connection
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             backend,
             "SELECT name FROM pragma_table_info('rooms')",
         ))
@@ -189,7 +186,7 @@ async fn add_map_version(connection: &DatabaseConnection) -> Result<(), AppError
         .any(|name| name == "map_version");
     if !present {
         connection
-            .execute(Statement::from_string(
+            .execute_raw(Statement::from_string(
                 backend,
                 "ALTER TABLE rooms ADD COLUMN map_version TEXT",
             ))

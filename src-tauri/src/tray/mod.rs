@@ -46,8 +46,7 @@ pub struct TrayState(Mutex<Option<Vec<TrayRobot>>>);
 pub fn build(app: &AppHandle) -> tauri::Result<()> {
     app.manage(TrayState::default());
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(mark::image(Mark::Offline))
-        .icon_as_template(true)
+        .icon_templated(mark::image(Mark::Offline))
         .tooltip("Open Robot")
         .menu(&menu(app, &[])?)
         .build(app)?;
@@ -135,7 +134,7 @@ fn show(app: &AppHandle, robots: &[TrayRobot]) -> tauri::Result<()> {
         Condition::Working => Mark::Working(0),
         Condition::Alert => Mark::Alert,
     };
-    tray.set_icon_with_as_template(Some(mark::image(mark)), true)
+    tray.set_icon_templated(Some(mark::image(mark)))
 }
 
 /// Turns the ring for as long as a robot works.
@@ -152,7 +151,7 @@ async fn animate(app: AppHandle) {
         }
         frame = (frame + 1) % FRAMES;
         if let Some(tray) = app.tray_by_id(TRAY_ID) {
-            let _ = tray.set_icon_with_as_template(Some(mark::image(Mark::Working(frame))), true);
+            let _ = tray.set_icon_templated(Some(mark::image(Mark::Working(frame))));
         }
     }
 }

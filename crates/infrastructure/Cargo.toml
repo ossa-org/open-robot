@@ -15,12 +15,12 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-toml = "0.8"
+toml = "1"
 if-addrs = "0.16"
 openssl = { version = "0.10", features = ["vendored"] }
 tokio-openssl = "0.6"
 mqttbytes = "0.6"
-sea-orm = { version = "1.1", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-native-tls", "macros"] }
+sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-native-tls", "macros"] }
 bytes = "1"
 tracing = "0.1"
 

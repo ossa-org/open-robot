@@ -21,7 +21,7 @@ impl SqliteCredentialStore {
         let mut table = schema.create_table_from_entity(Entity);
         table.if_not_exists();
         connection
-            .execute(backend.build(&table))
+            .execute(&table)
             .await
             .map_err(|error| AppError::Storage(error.to_string()))?;
         Ok(())

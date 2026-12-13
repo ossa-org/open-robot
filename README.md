@@ -121,7 +121,7 @@ Two things to know:
 
 You need:
 
-- Rust 1.88 or newer, Node 22 or newer, and pnpm 10
+- Rust 1.94 or newer, Node 22 or newer, and pnpm 10
 - A C compiler and Perl, for the OpenSSL that is built into the app
 - On Linux, the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux)
 
