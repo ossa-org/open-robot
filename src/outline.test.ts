@@ -34,7 +34,7 @@ describe("the estimated outline", () => {
 
   it("puts the wall behind the base and not through it", () => {
     const along = [0, 1500, 0, 3000, 4000, 3000, 4000, 0, 0, 0, 0, 1400];
-    const [outline] = estimateOutlines([mapping(along.map((value, at) => (at % 2 ? value - 1500 : value)))], 0);
+    const [outline] = estimateOutlines([mapping(along.map((value, at) => (at % 2 ? value - 1500 : value)))], { x: 0, y: 0, heading: 0 });
     expect(Math.min(...outline.map(([x]) => x))).toBeCloseTo(-400);
   });
 

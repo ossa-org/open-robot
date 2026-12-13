@@ -4,8 +4,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use open_robot_domain::{
-    BatteryLevel, BinStatus, Diagnostics, DiscoveredRobot, DiscoveryMethod, LocalNetwork,
-    MissionPhase, Robot, RobotCommand, RobotId, RobotPassword, RobotStatus, Run, Subnet,
+    BatteryLevel, BinStatus, Diagnostics, DiscoveredRobot, DiscoveryMethod, Fault, FloorPoint,
+    FloorPose, Layout, LocalNetwork, MissionPhase, Position, Robot, RobotCommand, RobotId,
+    RobotPassword, RobotStatus, Run, Subnet,
 };
 use tokio::sync::{Mutex, broadcast};
 
@@ -124,6 +125,7 @@ pub struct FakeFloors {
     pub runs: Mutex<HashMap<String, Vec<Run>>>,
     pub rooms: Mutex<HashMap<String, Vec<RoomTarget>>>,
     pub writes: Mutex<usize>,
+    pub layouts: Mutex<HashMap<(String, Option<String>), Layout>>,
 }
 
 #[async_trait]
@@ -167,6 +169,28 @@ impl FloorStorePort for FakeFloors {
             .unwrap_or_default())
     }
 
+    async fn save_layout(
+        &self,
+        robot_id: &RobotId,
+        map_id: Option<&str>,
+        layout: &Layout,
+    ) -> Result<(), AppError> {
+        let key = (robot_id.as_str().to_owned(), map_id.map(str::to_owned));
+        self.layouts.lock().await.insert(key, layout.clone());
+        Ok(())
+    }
+
+    async fn layout(&self, robot_id: &RobotId, map_id: Option<&str>) -> Result<Layout, AppError> {
+        let key = (robot_id.as_str().to_owned(), map_id.map(str::to_owned));
+        Ok(self
+            .layouts
+            .lock()
+            .await
+            .get(&key)
+            .cloned()
+            .unwrap_or_default())
+    }
+
     async fn forget(&self, robot_id: &RobotId) -> Result<(), AppError> {
         self.runs.lock().await.remove(robot_id.as_str());
         self.rooms.lock().await.remove(robot_id.as_str());
@@ -180,7 +204,11 @@ pub struct FakeGateway {
     pub snapshots: Mutex<HashMap<String, RobotSnapshot>>,
     pub sent: Mutex<Vec<CommandRequest>>,
     pub ignores_pause: Mutex<bool>,
+    pub refuses_rooms: Mutex<bool>,
     pub changed: Mutex<Vec<SettingChange>>,
+    pub walks: Mutex<HashMap<String, Vec<FloorPoint>>>,
+    pub takes_version: Mutex<Option<String>>,
+    walking: Mutex<Vec<FloorPoint>>,
     sender: broadcast::Sender<RobotId>,
 }
 
@@ -191,7 +219,11 @@ impl Default for FakeGateway {
             snapshots: Mutex::new(HashMap::new()),
             sent: Mutex::new(Vec::new()),
             ignores_pause: Mutex::new(false),
+            refuses_rooms: Mutex::new(false),
             changed: Mutex::new(Vec::new()),
+            walks: Mutex::default(),
+            takes_version: Mutex::default(),
+            walking: Mutex::default(),
             sender,
         }
     }
@@ -230,13 +262,29 @@ impl RobotGatewayPort for FakeGateway {
         Ok(())
     }
 
+    /// A robot that was given a walk is one step further each time it is looked at.
     async fn snapshot(&self, robot_id: &RobotId) -> RobotSnapshot {
-        self.snapshots
-            .lock()
-            .await
-            .get(robot_id.as_str())
-            .cloned()
-            .unwrap_or_default()
+        let mut snapshots = self.snapshots.lock().await;
+        let Some(snapshot) = snapshots.get_mut(robot_id.as_str()) else {
+            return RobotSnapshot::default();
+        };
+        if let Some(status) = snapshot.status.as_mut()
+            && !self.walks.lock().await.is_empty()
+        {
+            match (&status.phase, self.walking.lock().await.pop()) {
+                (MissionPhase::Cleaning, Some(point)) => {
+                    snapshot.position = Position::Known(FloorPose {
+                        x_mm: point.x_mm,
+                        y_mm: point.y_mm,
+                        heading_mrad: 0,
+                    });
+                }
+                (MissionPhase::Cleaning, None) => status.phase = MissionPhase::Returning,
+                (MissionPhase::Returning, _) => status.phase = MissionPhase::Docked,
+                _ => {}
+            }
+        }
+        snapshot.clone()
     }
 
     async fn reported(&self, _robot_id: &RobotId) -> Vec<ReportedField> {
@@ -265,10 +313,14 @@ impl RobotGatewayPort for FakeGateway {
         request: CommandRequest,
     ) -> Result<CommandOutcome, AppError> {
         self.sent.lock().await.push(request.clone());
+        let count = self.sent.lock().await.len();
         let mut snapshots = self.snapshots.lock().await;
-        let status = snapshots
+        let snapshot = snapshots
             .get_mut(robot_id.as_str())
-            .and_then(|snapshot| snapshot.status.as_mut())
+            .ok_or_else(|| AppError::RobotNotConnected(robot_id.as_str().to_owned()))?;
+        let status = snapshot
+            .status
+            .as_mut()
             .ok_or_else(|| AppError::RobotNotConnected(robot_id.as_str().to_owned()))?;
         status.phase = match request.command {
             RobotCommand::Start | RobotCommand::Resume => MissionPhase::Cleaning,
@@ -279,6 +331,20 @@ impl RobotGatewayPort for FakeGateway {
             RobotCommand::Dock => MissionPhase::Returning,
             RobotCommand::Train => MissionPhase::Training,
         };
+        let walks = self.walks.lock().await;
+        let walk = request.room.as_ref().and_then(|room| walks.get(&room.id));
+        let takes_version = self.takes_version.lock().await;
+        let is_old = takes_version.is_some()
+            && request.room.as_ref().map(|room| &room.map_version) != Some(&*takes_version);
+        let is_unknown = is_old || (!walks.is_empty() && walk.is_none());
+        if let Some(walk) = walk {
+            *self.walking.lock().await = walk.iter().rev().copied().collect();
+        }
+        if request.room.is_some() && (is_unknown || *self.refuses_rooms.lock().await) {
+            status.phase = MissionPhase::Docked;
+            status.fault = Fault::from_code(224);
+            snapshot.mission_id = Some(count.to_string());
+        }
         let _ = self.sender.send(robot_id.clone());
         Ok(CommandOutcome::Accepted)
     }
@@ -316,6 +382,7 @@ impl FakeBundle {
             credentials: credentials.clone(),
             floors: floors.clone(),
             gateway: gateway.clone(),
+            surveys: Arc::default(),
         };
         Self {
             networks,

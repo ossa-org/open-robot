@@ -122,37 +122,66 @@ impl Shadow {
             .collect()
     }
 
-    /// Rooms of the last command. The next command without rooms erases them.
+    /// Rooms of the last command. The next command without rooms erases them. The rooms of a
+    /// command the robot refused may not exist, so they are left out.
     pub fn rooms(&self) -> Vec<RoomTarget> {
-        let Some(map_id) = self.text("/lastCommand/pmap_id") else {
-            return Vec::new();
-        };
-        let map_version = self
-            .text("/lastCommand/user_pmapv_id")
-            .filter(|version| !version.is_empty() && self.refused_version(&map_id).is_none());
+        let is_refused = self
+            .text("/lastCommand/pmap_id")
+            .is_some_and(|map_id| self.refused_version(&map_id).is_some());
         self.root
-            .pointer("/lastCommand/regions")
-            .and_then(Value::as_array)
+            .get("lastCommand")
+            .filter(|_| !is_refused)
+            .map(rooms_of)
+            .unwrap_or_default()
+    }
+
+    /// Rooms the schedule on the robot names, each once. The robot keeps it without the cloud, so
+    /// it is the one list of real room numbers it gives away.
+    pub fn scheduled_rooms(&self) -> Vec<RoomTarget> {
+        let mut rooms: Vec<RoomTarget> = Vec::new();
+        let commands = ["cleanSchedule2", "cleanSchedule"]
             .into_iter()
+            .filter_map(|key| self.root.get(key)?.as_array())
             .flatten()
-            .filter_map(|region| {
-                let id = region.get("region_id").and_then(json_text)?;
-                let text = |key| {
-                    region
-                        .get(key)
-                        .and_then(Value::as_str)
-                        .filter(|text| !text.is_empty())
-                        .map(str::to_owned)
-                };
-                Some(RoomTarget {
-                    name: text("region_name").unwrap_or_else(|| format!("Room {id}")),
-                    kind: text("type").unwrap_or_else(|| "rid".to_owned()),
-                    map_id: map_id.clone(),
-                    map_version: map_version.clone(),
-                    id,
-                })
-            })
-            .collect()
+            .filter_map(scheduled_command);
+        for room in commands.flat_map(|command| rooms_of(&command)) {
+            let is_known = rooms
+                .iter()
+                .any(|known| known.id == room.id && known.map_id == room.map_id);
+            if !is_known {
+                rooms.push(room);
+            }
+        }
+        rooms
+    }
+
+    /// The number of the room the robot was started for, when it was just one.
+    pub fn only_room(&self) -> Option<u16> {
+        let command = self.root.get("lastCommand")?;
+        let rooms = rooms_of(command);
+        let [room] = rooms.as_slice() else {
+            return None;
+        };
+        let is_start = command.get("command").and_then(Value::as_str) == Some("start");
+        (is_start && room.kind == "rid")
+            .then(|| room.id.parse().ok())
+            .flatten()
+    }
+
+    /// Whether the robot was sent home or stopped before it finished by itself.
+    pub fn was_called_back(&self) -> bool {
+        self.root
+            .get("lastCommand")
+            .and_then(|last| last.get("command"))
+            .and_then(Value::as_str)
+            .is_some_and(|command| matches!(command, "dock" | "stop"))
+    }
+
+    /// The room the last command was for.
+    pub fn last_room(&self) -> Option<String> {
+        self.root
+            .pointer("/lastCommand/regions/0/region_id")
+            .and_then(json_text)
     }
 
     /// The version of this map the robot just refused to clean by.
@@ -281,7 +310,7 @@ fn note(id: &str, label: String) -> SupplyNote {
 }
 
 /// Maps come as `{"<id>": "<version>"}`.
-fn map_entry(entry: &Value) -> Option<MapRef> {
+pub(super) fn map_entry(entry: &Value) -> Option<MapRef> {
     let object = entry.as_object()?;
     let (id, version) = match object.get("pmap_id") {
         Some(id) => (
@@ -419,6 +448,47 @@ fn pad_label(value: &str) -> Option<String> {
     Some(label.to_owned())
 }
 
+fn rooms_of(command: &Value) -> Vec<RoomTarget> {
+    let Some(map_id) = command.get("pmap_id").and_then(json_text) else {
+        return Vec::new();
+    };
+    let map_version = command.get("user_pmapv_id").and_then(json_text);
+    command
+        .get("regions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|region| {
+            let id = region.get("region_id").and_then(json_text)?;
+            let text = |key| {
+                region
+                    .get(key)
+                    .and_then(Value::as_str)
+                    .filter(|text| !text.is_empty())
+                    .map(str::to_owned)
+            };
+            Some(RoomTarget {
+                name: text("region_name").unwrap_or_else(|| format!("Room {id}")),
+                kind: text("type").unwrap_or_else(|| "rid".to_owned()),
+                map_id: map_id.clone(),
+                map_version: map_version.clone(),
+                id,
+            })
+        })
+        .collect()
+}
+
+/// The command of one entry of the schedule. The robot writes it as text with single quotes.
+fn scheduled_command(entry: &Value) -> Option<Value> {
+    if let Some(command) = entry.get("cmd").filter(|command| command.is_object()) {
+        return Some(command.clone());
+    }
+    let text = entry.get("cmdStr")?.as_str()?;
+    serde_json::from_str(text)
+        .or_else(|_| serde_json::from_str(&text.replace('\'', "\"")))
+        .ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -517,6 +587,21 @@ mod tests {
             ("Room 2", "zid")
         );
         assert_eq!(rooms[0].map_id, "home");
+    }
+
+    #[test]
+    fn the_schedule_names_rooms_too() {
+        let state = shadow(
+            r#"{"cleanSchedule2":[
+                {"enabled":false,"cmdStr":"{'command': 'start'}"},
+                {"cmdStr":"{'command': 'start', 'pmap_id': 'home', 'regions': [{'params': {'twoPass': false}, 'region_id': '7', 'type': 'rid'}, {'region_id': '12', 'type': 'rid'}], 'user_pmapv_id': 'v1'}"},
+                {"cmdStr":"{'command': 'start', 'pmap_id': 'home', 'regions': [{'region_id': '7', 'type': 'rid'}], 'user_pmapv_id': 'v1'}"},
+                {"cmdStr":"not a command"}]}"#,
+        );
+        let rooms = state.scheduled_rooms();
+        let ids: Vec<_> = rooms.iter().map(|room| room.id.as_str()).collect();
+        assert_eq!(ids, ["7", "12"]);
+        assert_eq!(rooms[0].map_version.as_deref(), Some("v1"));
     }
 
     #[test]

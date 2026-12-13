@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { Layout } from "./layout";
 import type {
   Command,
   Dashboard,
@@ -27,6 +28,12 @@ export const connectRobot = (robotId: string) => invoke<void>("connect_robot", {
 export const controlRobot = (robotId: string, command: Command, regionId?: string) =>
   invoke<boolean>("control_robot", { robotId, command, regionId: regionId ?? null });
 
+export type SurveyReport = { end: "finished" | "stopped" | "refused" | "needsHelp"; found: number; rooms: number };
+
+/** Sends the robot to one room after another. Resolves when it is done, which can take hours. */
+export const recognizeRooms = (robotId: string, rooms: [number, number][][], thorough: boolean) =>
+  invoke<SurveyReport>("recognize_rooms", { robotId, rooms, thorough });
+
 /** Resolves to false when the robot did not report the new value. */
 export const changeSetting = (robotId: string, setting: string, value: string) =>
   invoke<boolean>("change_setting", { robotId, setting, value });
@@ -35,6 +42,12 @@ export const getDashboard = (robotId: string) => invoke<Dashboard>("get_dashboar
 
 export const getRuns = (robotId: string) => invoke<Run[]>("get_runs", { robotId });
 
+export const getLayout = (robotId: string, mapId: string | null) =>
+  invoke<Layout>("get_layout", { robotId, mapId });
+
+export const saveLayout = (robotId: string, mapId: string | null, layout: Layout) =>
+  invoke<void>("save_layout", { robotId, mapId, layout });
+
 export const getDiagnostics = (robotId: string) =>
   invoke<ReportedField[]>("get_diagnostics", { robotId });
 
@@ -42,8 +55,8 @@ export const getDiagnostics = (robotId: string) =>
 export const getTraffic = (robotId: string, after: number) =>
   invoke<Message[]>("get_traffic", { robotId, after });
 
-export const exportTraffic = (path: string, contents: string) =>
-  invoke<void>("export_traffic", { path, contents });
+export const exportText = (path: string, contents: string) =>
+  invoke<void>("export_text", { path, contents });
 
 export const exportRobots = (path: string) => invoke<void>("export_robots", { path });
 

@@ -1,4 +1,5 @@
 import { emit } from "@tauri-apps/api/event";
+import type { Layout } from "../src/layout";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import type { Command, Dashboard, Message, Run } from "../src/types";
 
@@ -8,7 +9,7 @@ const UPSTAIRS = { id: "B", name: "Upstairs", model: "R675020", address: "192.16
 
 type Box = [left: number, bottom: number, right: number, top: number];
 
-const LIVING: Box = [-4200, 500, -300, 3700];
+const LIVING: Box = [-4200, 500, 140, 3700];
 const BEDROOM: Box = [600, 900, 3200, 5100];
 const STUDY: Box = [-3800, 4200, -1400, 6300];
 const SOFA: Box = [-3500, 1500, -2500, 2900];
@@ -16,26 +17,23 @@ const TABLE: Box = [-1500, 2500, -800, 3100];
 const BED: Box = [1400, 2900, 2500, 4400];
 const DESK: Box = [-3900, 5500, -2900, 6500];
 
-/** Lanes over a room that stop at its furniture. */
-function cover([left, bottom, right, top]: Box, furniture: Box[]): number[][] {
-  const pieces: number[][] = [];
+/** One drive back and forth over a room, around its furniture. */
+function cover([left, bottom, right, top]: Box, furniture: Box[]): number[] {
+  const path: number[] = [];
   for (let y = bottom, lane = 0; y <= top; y += 280, lane += 1) {
     const wobble = Math.sin(lane * 2.3) * 45;
+    const spots = [[left + wobble, y], [right + wobble, y]];
     const inTheWay = furniture
       .filter((box) => y > box[1] - 170 && y < box[3] + 170)
       .sort((one, other) => one[0] - other[0]);
-    let from = left + wobble;
-    for (const box of inTheWay) {
-      if (box[0] - 170 > from) {
-        pieces.push([from, y, box[0] - 170, y]);
-      }
-      from = box[2] + 170;
+    for (const [from, low, to, high] of inTheWay) {
+      const beside = y < (low + high) / 2 ? low - 180 : high + 180;
+      const around = [[from - 180, y], [from - 180, beside], [to + 180, beside], [to + 180, y]];
+      spots.splice(-1, 0, ...around.map(([x, up]) => [Math.min(right, Math.max(left, x)), up]));
     }
-    if (from < right) {
-      pieces.push([from, y, right + wobble, y]);
-    }
+    path.push(...(lane % 2 === 0 ? spots : spots.reverse()).flat());
   }
-  return pieces;
+  return path;
 }
 
 /** Once round a box, at a distance from its sides. */
@@ -64,32 +62,32 @@ const past: Run = {
   startedAt: 1797066000,
   segments: [
     WAY_OUT,
-    ...cover(LIVING, [SOFA, TABLE]),
+    cover(LIVING, [SOFA, TABLE]),
     round(LIVING, 0),
     round(SOFA, 180),
     round(TABLE, 180),
     scrub(-1150, 1300),
     TO_BEDROOM,
-    ...cover(BEDROOM, [BED]),
+    cover(BEDROOM, [BED]),
     round(BEDROOM, 0).slice(0, 4),
     scrub(1200, 1500),
     [...TO_BEDROOM].reverse().flatMap((_, at, all) => (at % 2 === 0 ? [all[at + 1], all[at]] : [])),
     TO_STUDY,
-    ...cover(STUDY, [DESK]),
+    cover(STUDY, [DESK]),
     round(STUDY, 0).slice(0, 6),
     TO_STUDY,
     WAY_OUT,
   ],
 };
 
-const earlier: Run = { ...past, id: "older", startedAt: 1796893200, segments: past.segments.slice(0, 22) };
+const earlier: Run = { ...past, id: "older", startedAt: 1796893200, segments: past.segments.slice(0, 4) };
 
 const live: Run = {
   id: "now",
   kind: "clean",
   mapId: "home",
   startedAt: 1797152400,
-  segments: [WAY_OUT, round(LIVING, 0), ...cover([-4200, 500, -300, 2460], [SOFA, TABLE])],
+  segments: [WAY_OUT, round(LIVING, 0), cover([-4200, 500, 140, 2460], [SOFA, TABLE])],
 };
 
 /** A robot that maps: along the walls of three rooms, round a table, and partly back again. */
@@ -144,6 +142,7 @@ const docked: Dashboard = {
   rooms: [{ id: "5", name: "Kitchen" }],
   supplies: [{ id: "bag", label: "ok" }],
   trouble: null,
+  survey: null,
   settings: [
     { id: "language", value: "en-GB_1", choices: ["de-DE_1", "en-GB_1", "en-US_1", "pl-PL_1", "pl-PL_2"] },
     { id: "passes", value: "auto", choices: ["auto", "one", "two"] },
@@ -303,10 +302,48 @@ export function playScene(scene: string) {
   }
   let robots = scene === "empty" ? [] : [KITCHEN, UPSTAIRS];
 
+  let layout: Layout = {
+    names: [{ place: [-1_956, 2_147], name: "Living room" }],
+    dividers: [],
+    walls: [],
+    gone: [],
+    numbers: [],
+    joins: [],
+  };
+
+  /** Finds a room every few seconds, until it is stopped by a command. */
+  function search(robotId: string, rooms: [number, number][][], thorough: boolean, done: (report: unknown) => void) {
+    let found = 0;
+    const show = (resting: boolean) => {
+      const survey = { number: found + (resting ? 0 : 1), found, rooms: rooms.length, resting, refused: false, thorough };
+      const phase = resting ? "returning" : "cleaning";
+      dashboards[robotId] = { ...dashboards[robotId], phase, survey, availableCommands: ["pause", "stop", "dock"] };
+      void emit("robot-changed", { robotId });
+    };
+    show(false);
+    const timer = window.setInterval(() => {
+      const { survey } = dashboards[robotId];
+      if (!survey || found === rooms.length) {
+        window.clearInterval(timer);
+        dashboards[robotId] = { ...docked, ...SCENES[scene], survey: null };
+        done({ end: survey ? "finished" : "stopped", found, rooms: rooms.length });
+        return;
+      }
+      if (survey.resting) {
+        show(false);
+        return;
+      }
+      const cells = rooms[found];
+      found += 1;
+      layout = { ...layout, numbers: [...layout.numbers, { place: cells[Math.floor(cells.length / 2)], number: found * 2 - 1 }] };
+      show(true);
+    }, 1500);
+  }
+
   mockWindows("main");
   mockIPC(
     (command, payload) => {
-      const args = (payload ?? {}) as { robotId: string; command: Command; name: string };
+      const args = (payload ?? {}) as { robotId: string; command: Command; name: string; thorough?: boolean };
       switch (command) {
         case "list_robots":
           return robots;
@@ -316,15 +353,22 @@ export function playScene(scene: string) {
           return dashboards[args.robotId];
         case "get_runs":
           return args.robotId === "A" && scene !== "simple" ? [past, earlier] : [];
+        case "get_layout":
+          return layout;
+        case "save_layout":
+          layout = (payload as unknown as { layout: Layout }).layout;
+          return null;
         case "get_traffic":
           return chatter((payload as unknown as { after: number }).after);
         case "get_diagnostics":
           return REPORTED;
+        case "recognize_rooms":
+          return new Promise((done) => search(args.robotId, (payload as unknown as { rooms: [number, number][][] }).rooms, args.thorough === true, done));
         case "control_robot":
           if (scene === "ignoring") {
             return false;
           }
-          dashboards[args.robotId] = { ...dashboards[args.robotId], ...AFTER[args.command] };
+          dashboards[args.robotId] = { ...dashboards[args.robotId], ...AFTER[args.command], survey: null };
           return true;
         case "change_setting": {
           const { setting, value } = payload as unknown as { setting: string; value: string };

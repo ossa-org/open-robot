@@ -441,6 +441,122 @@ button {
   min-height: 0;
 }
 
+.floor-map[data-cutting="true"],
+.floor-map[data-cutting="true"]:active {
+  cursor: crosshair;
+}
+
+.room-labels,
+.cut {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cut line {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.room-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.room-label > * {
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.room-label button {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--paper) 78%, transparent);
+  color: var(--text-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.room-label button[data-named="true"] {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.room-label small {
+  margin-left: 6px;
+  color: var(--text-soft);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.room-labels[data-drawn="true"] button {
+  height: auto;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+  line-height: 1.35;
+}
+
+.room-label em {
+  display: block;
+  color: var(--text-soft);
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+.room-label button:hover {
+  background: var(--paper);
+  color: var(--text);
+}
+
+.room-label .rename {
+  width: 130px;
+  text-align: center;
+}
+
+.room-labels[data-fixed="true"] .room-label > * {
+  pointer-events: none;
+}
+
+.cut circle {
+  fill: var(--paper);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.wall-length span {
+  display: block;
+  padding: 2px 8px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.notice:has(> .push, > .choices) {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
 .robot-picture {
   flex: none;
   max-width: 100%;
@@ -849,6 +965,29 @@ button {
   background: linear-gradient(var(--hover), var(--hover)), color-mix(in srgb, var(--paper) 88%, transparent);
 }
 
+.scale {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 28px;
+  color: var(--text-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scale::after {
+  content: attr(data-length);
+}
+
+.scale i {
+  width: var(--scale, 60px);
+  height: 6px;
+  border: solid var(--text-soft);
+  border-width: 0 1px 1px;
+}
+
 .map-tools {
   position: absolute;
   right: 16px;
@@ -869,6 +1008,8 @@ button {
   display: grid;
   place-items: center;
   min-width: 58px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .map-tools button:disabled {

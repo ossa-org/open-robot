@@ -13,13 +13,13 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { FloorMap } from "./FloorMap";
+import type { Layout } from "./layout";
 import { LogView } from "./LogView";
 import { isCharging, isLoading, modelBeside, mood, motion, primaryCommand, robotName, statusText, tone } from "./model";
-import { popupMenu } from "./native";
 import { lookOf } from "./robot/looks";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { View } from "./view";
-import type { Command, Dashboard, Notice, PairedRobot, Run } from "./types";
+import type { Command, Dashboard, Notice, PairedRobot, Run, Survey } from "./types";
 
 const PRIMARY = {
   start: { label: "Clean", icon: <Play size={20} fill="currentColor" strokeWidth={0} /> },
@@ -37,6 +37,7 @@ type RobotViewProps = {
   robot: PairedRobot;
   dashboard: Dashboard | undefined;
   floor: { past: Run[]; current: Run[] };
+  layout: Layout;
   view: View;
   hasMap: boolean;
   pending: Command | null;
@@ -45,7 +46,9 @@ type RobotViewProps = {
   sidebarHidden: boolean;
   detailsOpen: boolean;
   onCommand: (command: Command, regionId?: string) => void;
+  onLayout: (layout: Layout) => void;
   onView: (view: View) => void;
+  onChooseRoom: () => void;
   onFind: () => void;
   onPair: () => void;
   onToggleSidebar: () => void;
@@ -65,6 +68,7 @@ export function RobotView(props: RobotViewProps) {
   const rooms = dashboard?.rooms ?? [];
   const offers = (command: Command) => dashboard?.availableCommands.includes(command) ?? false;
   const idle = pending === null;
+  const survey = dashboard?.survey ?? null;
   const choosing = rooms.length > 0 && primary === "start";
   const sides = choosing || offers("stop") || offers("dock");
 
@@ -125,6 +129,7 @@ export function RobotView(props: RobotViewProps) {
           <LogView key={robot.id} robotId={robot.id} />
         ) : view === "map" ? (
           <FloorMap
+            key={robot.id}
             past={floor.past}
             current={floor.current}
             pose={dashboard?.pose ?? null}
@@ -132,6 +137,11 @@ export function RobotView(props: RobotViewProps) {
             mood={look}
             motion={motion(dashboard)}
             look={lookOf(sku)}
+            layout={props.layout}
+            onLayout={props.onLayout}
+            held={survey !== null}
+            cleanable={primary === "start" && idle ? rooms.map(({ id }) => Number(id)) : []}
+            onClean={(number) => props.onCommand("start", String(number))}
             empties={dashboard?.supplies.some(({ id }) => id === "bag") ?? false}
           />
         ) : (
@@ -146,7 +156,19 @@ export function RobotView(props: RobotViewProps) {
         )}
       </div>
 
-      {notice ? (
+      {survey ? (
+        <div className="notice" role="status">
+          <strong>
+            {survey.thorough ? "Mapping" : "Recognizing"} rooms: {survey.found} of {survey.rooms}
+          </strong>
+          <p>{surveyText(survey)}</p>
+          <button type="button" className="push" disabled={!idle} onClick={() => props.onCommand("dock")}>
+            Stop
+          </button>
+        </div>
+      ) : null}
+
+      {notice && !survey ? (
         <div className="notice" data-level={notice.level} role="status">
           <strong>{notice.title}</strong>
           {notice.detail ? <p>{notice.detail}</p> : null}
@@ -168,14 +190,7 @@ export function RobotView(props: RobotViewProps) {
               <Control
                 label="Choose a room"
                 enabled={idle}
-                onClick={() =>
-                  void popupMenu(
-                    rooms.map((room) => ({
-                      text: room.name,
-                      action: () => props.onCommand("start", room.id),
-                    })),
-                  )
-                }
+                onClick={props.onChooseRoom}
               >
                 <LayoutGrid size={19} strokeWidth={1.75} />
               </Control>
@@ -249,4 +264,11 @@ function Battery({ percent, charging }: { percent: number; charging: boolean }) 
       <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
     </span>
   );
+}
+
+function surveyText({ number, resting, refused, thorough }: Survey): string {
+  if (refused) {
+    return `The robot refused room ${number}`;
+  }
+  return resting ? "Returning to the base" : `${thorough ? "Cleaning" : "Looking for"} room ${number}`;
 }

@@ -94,7 +94,11 @@ impl MqttRobotGateway {
         let (orders, orders_rx) = mpsc::channel(8);
         let (attempt_tx, attempt) = watch::channel(Attempt::Running);
         let twin = SharedTwin::new();
-        twin.lock().link = LinkState::Connecting;
+        {
+            let mut twin = twin.lock();
+            twin.link = LinkState::Connecting;
+            twin.remember_maps(self.log.listed_maps(robot.id.as_str()));
+        }
         let session = Session {
             robot_id: robot.id.clone(),
             address: robot.address,

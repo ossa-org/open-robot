@@ -5,6 +5,7 @@ mod ports;
 mod queries;
 mod recorder;
 mod services;
+mod surveys;
 
 #[cfg(test)]
 mod testing;
@@ -13,9 +14,10 @@ mod testing;
 mod tests;
 
 pub use commands::{
-    ChangeSetting, ChangeSettingCommand, ConnectRobot, ConnectRobotCommand, ControlRobot,
-    ControlRobotCommand, ForgetRobot, ForgetRobotCommand, ImportRobots, ImportRobotsCommand,
-    PairRobot, PairRobotCommand, RenameRobot, RenameRobotCommand,
+    ArrangeRooms, ArrangeRoomsCommand, ChangeSetting, ChangeSettingCommand, ConnectRobot,
+    ConnectRobotCommand, ControlRobot, ControlRobotCommand, ForgetRobot, ForgetRobotCommand,
+    ImportRobots, ImportRobotsCommand, PairRobot, PairRobotCommand, RecognizeRooms,
+    RecognizeRoomsCommand, RenameRobot, RenameRobotCommand, SurveyEnd, SurveyReport,
 };
 pub use dto::{DashboardView, DiscoveredRobotView, PairedRobotView};
 pub use error::AppError;
@@ -28,7 +30,9 @@ pub use ports::{
 pub use queries::{
     DiscoverRobots, DiscoverRobotsQuery, ExportRobots, ExportRobotsQuery, ExportedRobot,
     GetDashboard, GetDashboardQuery, GetDiagnostics, GetDiagnosticsQuery, GetFloor, GetFloorQuery,
-    GetTraffic, GetTrafficQuery, ListPairedRobots, ListPairedRobotsQuery, RobotBackup,
+    GetLayout, GetLayoutQuery, GetTraffic, GetTrafficQuery, ListPairedRobots,
+    ListPairedRobotsQuery, RobotBackup,
 };
 pub use recorder::FloorRecorder;
 pub use services::AppServices;
+pub use surveys::{Survey, Surveys};

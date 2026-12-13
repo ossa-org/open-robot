@@ -39,3 +39,6 @@ export const pickImportPath = () => open({ multiple: false, filters: FILTERS });
 
 export const pickLogPath = (name: string) =>
   save({ defaultPath: name, filters: [{ name: "Log", extensions: ["jsonl"] }] });
+
+export const pickMapPath = (name: string) =>
+  save({ defaultPath: `${name} map.json`, filters: [{ name: "Map", extensions: ["json"] }] });

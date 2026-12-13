@@ -4,7 +4,8 @@ import type { Pose, Run } from "./types";
 export type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 export type Size = { width: number; height: number };
 export type Inset = { top: number; bottom: number; side: number };
-export type Angle = { turn: number; tilt: number };
+/** `flat` is 1 for a plan without perspective and 0 for a view as the eye sees it. */
+export type Angle = { turn: number; tilt: number; flat: number };
 
 /** Robots are drawn one unit in radius, so the floor is measured in robot radii. */
 export const UNIT_MM = 170;
@@ -12,12 +13,13 @@ export const UNIT_MM = 170;
 const MIN_SPAN_MM = 3000;
 const FIT_STEPS = 24;
 const FIELD_OF_VIEW = 28;
+const FLAT_FIELD_OF_VIEW = 1.5;
 /** Air around the floor, so that a wall or the base is not cut off. */
 const EDGE = 1.6;
 const NEAREST = 4;
 const FARTHEST = 2000;
 
-/** Covers every run, the robot and the dock, which is always the origin. */
+/** Covers every run, the robot and the origin, which is close to the base. */
 export function floorBounds(runs: Run[], pose: Pose | null): Bounds {
   const bounds = { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const include = (x: number, y: number) => {
@@ -46,6 +48,9 @@ export const boxOf = ({ minX, minY, maxX, maxY }: Bounds): Point[] => [
   [minX, maxY],
 ];
 
+const NEAR_BASE_MM = 900;
+const STRAY_MM = 350;
+const RECENT_VISITS = 12;
 const AT_DOCK_MM = 300;
 const CLEAR_OF_DOCK_MM = 450;
 const BASE_REACH_MM = 530;
@@ -53,22 +58,66 @@ const BASE_SIDE_MM = 200;
 const BLOCKED_MM = 400;
 
 /**
- * The heading in which the base opens. It stands with its back to a wall, so it is square to the
- * walls. Of the four ways left, the robot never drove where the base is, and it leaves forwards.
+ * Where the base stands, with the heading in which it opens. The robot sets off from it and comes
+ * back to it, so the latest of those places tell, and one that strays from the others is left out.
+ * `unfinished` is a run that has not come back yet. Without any visit it is the origin of the map.
  */
-export function dockHeading(runs: Run[], bounds: Bounds, walls: number): number {
-  const leaves = wayOut(runs) ?? middleOf(bounds);
+export function estimateBase(runs: Run[], bounds: Bounds, walls: number, unfinished: string | null = null): Pose {
+  const visits = visitsOf(runs, unfinished);
+  const [roughX, roughY] = [0, 1].map((axis) => quantile(visits.map((visit) => visit[axis]), 0.5));
+  const close = visits.filter(([x, y]) => Math.hypot(x - roughX, y - roughY) < STRAY_MM);
+  const kept = close.length > 0 ? close : visits;
+  const heading = baseHeading(runs, bounds, walls, [roughX, roughY]);
+  const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+  const depth = quantile(kept.map(([x, y]) => x * cos + y * sin), 0.25);
+  const beside = quantile(kept.map(([x, y]) => y * cos - x * sin), 0.5);
+  return { x: depth * cos - beside * sin, y: depth * sin + beside * cos, heading };
+}
+
+/** Where runs began and ended near the origin, the newest first. */
+function visitsOf(runs: Run[], unfinished: string | null): Point[] {
+  return [...runs]
+    .sort((a, b) => b.startedAt - a.startedAt)
+    .flatMap((run) => {
+      const driven = run.segments.filter((segment) => segment.length >= 2);
+      const ends = [driven[0]?.slice(0, 2), run.id === unfinished ? undefined : driven.at(-1)?.slice(-2)];
+      return ends.filter((end) => end !== undefined) as Point[];
+    })
+    .filter(([x, y]) => Math.hypot(x, y) < NEAR_BASE_MM)
+    .slice(0, RECENT_VISITS);
+}
+
+/** The value below which `share` of the others lie. Nothing at all counts as zero. */
+function quantile(values: number[], share: number): number {
+  if (values.length === 0) {
+    return 0;
+  }
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (sorted.length - 1) * share;
+  const low = sorted[Math.floor(at)];
+  return low + (sorted[Math.ceil(at)] - low) * (at % 1);
+}
+
+/**
+ * The base stands with its back to a wall, so it is square to the walls. Of the four ways left,
+ * the robot never drove where the base is, and it leaves forwards.
+ */
+function baseHeading(runs: Run[], bounds: Bounds, walls: number, base: Point): number {
+  const leaves = wayOut(runs, base) ?? middleOf(bounds, base);
   const fit = (heading: number) =>
-    Math.cos(heading - leaves) - Math.min(3, drivenBehind(runs, heading) / BLOCKED_MM);
+    Math.cos(heading - leaves) - Math.min(3, drivenBehind(runs, heading, base) / BLOCKED_MM);
   return [0, 1, 2, 3]
     .map((quarter) => walls + (quarter * Math.PI) / 2)
     .reduce((best, heading) => (fit(heading) > fit(best) ? heading : best));
 }
 
-function wayOut(runs: Run[]): number | null {
+function wayOut(runs: Run[], [baseX, baseY]: Point): number | null {
   for (const { segments } of [...runs].reverse()) {
     for (const segment of [...segments].reverse()) {
-      const points = Array.from({ length: segment.length / 2 }, (_, at) => [segment[at * 2], segment[at * 2 + 1]]);
+      const points = Array.from({ length: segment.length / 2 }, (_, at) => [
+        segment[at * 2] - baseX,
+        segment[at * 2 + 1] - baseY,
+      ]);
       for (const way of [[...points].reverse(), points]) {
         const clear = way.find(([x, y]) => Math.hypot(x, y) > CLEAR_OF_DOCK_MM);
         if (clear && Math.hypot(way[0][0], way[0][1]) < AT_DOCK_MM) {
@@ -80,26 +129,34 @@ function wayOut(runs: Run[]): number | null {
   return null;
 }
 
-function middleOf(bounds: Bounds): number {
-  const x = bounds.minX + bounds.maxX;
-  const y = bounds.minY + bounds.maxY;
+function middleOf(bounds: Bounds, [baseX, baseY]: Point): number {
+  const x = bounds.minX + bounds.maxX - baseX * 2;
+  const y = bounds.minY + bounds.maxY - baseY * 2;
   return Math.hypot(x, y) > AT_DOCK_MM ? Math.atan2(y, x) : -Math.PI / 2;
 }
 
 /** How far the robot drove, in millimetres, where a base with this heading would stand. */
-function drivenBehind(runs: Run[], heading: number): number {
+function drivenBehind(runs: Run[], heading: number, [baseX, baseY]: Point): number {
+  const [cos, sin] = [Math.cos(heading), Math.sin(heading)];
+  const reach = Math.hypot(BASE_REACH_MM, BASE_SIDE_MM);
   let driven = 0;
-  for (const segment of runs.flatMap((run) => run.segments)) {
-    for (let at = 2; at < segment.length; at += 2) {
-      const [fromX, fromY, x, y] = segment.slice(at - 2, at + 2);
-      const length = Math.hypot(x - fromX, y - fromY);
-      const steps = Math.max(1, Math.ceil(length / 40));
-      for (let step = 0; step < steps; step += 1) {
-        const [overX, overY] = [fromX + ((x - fromX) * step) / steps, fromY + ((y - fromY) * step) / steps];
-        const behind = -(overX * Math.cos(heading) + overY * Math.sin(heading));
-        const beside = Math.abs(overY * Math.cos(heading) - overX * Math.sin(heading));
-        if (behind > UNIT_MM && behind < BASE_REACH_MM && beside < BASE_SIDE_MM) {
-          driven += length / steps;
+  for (const run of runs) {
+    for (const segment of run.segments) {
+      for (let at = 2; at < segment.length; at += 2) {
+        const [fromX, fromY] = [segment[at - 2] - baseX, segment[at - 1] - baseY];
+        const [wayX, wayY] = [segment[at] - baseX - fromX, segment[at + 1] - baseY - fromY];
+        const length = Math.hypot(wayX, wayY);
+        if (Math.hypot(fromX, fromY) > reach + length) {
+          continue;
+        }
+        const steps = Math.max(1, Math.ceil(length / 40));
+        for (let step = 0; step < steps; step += 1) {
+          const [overX, overY] = [fromX + (wayX * step) / steps, fromY + (wayY * step) / steps];
+          const behind = -(overX * cos + overY * sin);
+          const beside = Math.abs(overY * cos - overX * sin);
+          if (behind > UNIT_MM && behind < BASE_REACH_MM && beside < BASE_SIDE_MM) {
+            driven += length / steps;
+          }
         }
       }
     }
@@ -142,9 +199,15 @@ export function toScene(x: number, y: number): [number, number] {
 /** Where the camera looks, in scene units, and from how far away. */
 export type Eye = Angle & { x: number; z: number; distance: number };
 
-/** Stands a camera so that the point it looks at is in the middle between toolbar and controls. */
+/** How much of the height half the field of view covers, one unit away. */
+const tangent = (field: number) => Math.tan((field * Math.PI) / 360);
+
+/** Stands a camera so that the point it looks at is in the middle between toolbar and controls.
+ * A flat view looks from far away through a narrow field, so `distance` means the same in both. */
 export function standCamera(size: Size, inset: Inset, eye: Eye): PerspectiveCamera {
-  const camera = new PerspectiveCamera(FIELD_OF_VIEW, size.width / size.height, 1, FARTHEST);
+  const field = FIELD_OF_VIEW + (FLAT_FIELD_OF_VIEW - FIELD_OF_VIEW) * eye.flat;
+  const distance = (eye.distance * tangent(FIELD_OF_VIEW)) / tangent(field);
+  const camera = new PerspectiveCamera(field, size.width / size.height, 1, FARTHEST);
   camera.setViewOffset(
     size.width,
     size.height,
@@ -159,10 +222,11 @@ export function standCamera(size: Size, inset: Inset, eye: Eye): PerspectiveCame
     Math.sin(eye.tilt),
     Math.cos(eye.turn) * Math.cos(eye.tilt),
   );
-  camera.position.copy(center).addScaledVector(away, eye.distance);
+  camera.position.copy(center).addScaledVector(away, distance);
+  camera.up.set(-Math.sin(eye.turn) * Math.sin(eye.tilt), Math.cos(eye.tilt), -Math.cos(eye.turn) * Math.sin(eye.tilt));
   camera.lookAt(center);
-  camera.near = eye.distance / 20;
-  camera.far = eye.distance * 6;
+  camera.near = Math.max(eye.distance / 20, distance - eye.distance * 3);
+  camera.far = distance + eye.distance * 5;
   camera.updateProjectionMatrix();
   camera.updateMatrixWorld();
   return camera;
@@ -222,7 +286,7 @@ export function wholeFloor(extent: Extent, size: Size, inset: Inset, angle: Angl
 
 /** How many pixels a robot radius takes in the middle of the picture. */
 export function pixelsPerUnit(size: Size, distance: number): number {
-  return size.height / (2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360) * distance);
+  return size.height / (2 * tangent(FIELD_OF_VIEW) * distance);
 }
 
 /** The place on the floor under a pixel, or `null` above the horizon. */

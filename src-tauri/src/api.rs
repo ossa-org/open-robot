@@ -1,17 +1,20 @@
 use std::path::PathBuf;
 
 use open_robot_app::{
-    ChangeSetting, ChangeSettingCommand, CommandOutcome, ConnectRobot, ConnectRobotCommand,
-    ControlRobot, ControlRobotCommand, DashboardView, DiscoverRobots, DiscoverRobotsQuery,
-    DiscoveredRobotView, ExportRobots, ExportRobotsQuery, ForgetRobot, ForgetRobotCommand,
-    GetDashboard, GetDashboardQuery, GetDiagnostics, GetDiagnosticsQuery, GetFloor, GetFloorQuery,
-    GetTraffic, GetTrafficQuery, ImportRobots, ImportRobotsCommand, LinkState, LinkTrouble,
-    ListPairedRobots, ListPairedRobotsQuery, PairRobot, PairRobotCommand, PairedRobotView,
-    RenameRobot, RenameRobotCommand, TrafficSource,
+    ArrangeRooms, ArrangeRoomsCommand, ChangeSetting, ChangeSettingCommand, CommandOutcome,
+    ConnectRobot, ConnectRobotCommand, ControlRobot, ControlRobotCommand, DashboardView,
+    DiscoverRobots, DiscoverRobotsQuery, DiscoveredRobotView, ExportRobots, ExportRobotsQuery,
+    ForgetRobot, ForgetRobotCommand, GetDashboard, GetDashboardQuery, GetDiagnostics,
+    GetDiagnosticsQuery, GetFloor, GetFloorQuery, GetLayout, GetLayoutQuery, GetTraffic,
+    GetTrafficQuery, ImportRobots, ImportRobotsCommand, LinkState, LinkTrouble, ListPairedRobots,
+    ListPairedRobotsQuery, PairRobot, PairRobotCommand, PairedRobotView, RecognizeRooms,
+    RecognizeRoomsCommand, RenameRobot, RenameRobotCommand, SurveyEnd, TrafficSource,
 };
-use open_robot_domain::{NoticeLevel, Position, Run, RunKind};
+use open_robot_domain::{
+    FloorPoint, Layout, NoticeLevel, Position, RoomName, RoomNumber, Run, RunKind,
+};
 use open_robot_infrastructure::{decode_backup_toml, encode_backup_toml, write_private};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::state::AppState;
@@ -102,6 +105,7 @@ pub struct RunDto {
     pub kind: &'static str,
     pub map_id: Option<String>,
     pub started_at: u64,
+    pub room: Option<u16>,
     pub segments: Vec<Vec<i32>>,
 }
 
@@ -115,6 +119,7 @@ impl From<Run> for RunDto {
             },
             map_id: run.map_id,
             started_at: run.started_at,
+            room: run.room,
             segments: run
                 .segments
                 .into_iter()
@@ -123,6 +128,101 @@ impl From<Run> for RunDto {
                         .into_iter()
                         .flat_map(|point| [point.x_mm, point.y_mm])
                         .collect()
+                })
+                .collect(),
+        }
+    }
+}
+
+type PointDto = [i32; 2];
+
+/// What a person told about the rooms on a map. Every point is x and y in millimetres.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LayoutDto {
+    pub names: Vec<RoomNameDto>,
+    pub dividers: Vec<[PointDto; 2]>,
+    pub joins: Vec<[PointDto; 2]>,
+    pub walls: Vec<[PointDto; 2]>,
+    pub gone: Vec<[PointDto; 2]>,
+    pub numbers: Vec<RoomNumberDto>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomNumberDto {
+    pub place: PointDto,
+    pub number: u16,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RoomNameDto {
+    pub place: PointDto,
+    pub name: String,
+}
+
+fn point([x_mm, y_mm]: PointDto) -> FloorPoint {
+    FloorPoint { x_mm, y_mm }
+}
+
+fn point_dto(point: FloorPoint) -> PointDto {
+    [point.x_mm, point.y_mm]
+}
+
+impl From<Layout> for LayoutDto {
+    fn from(layout: Layout) -> Self {
+        let lines = |lines: Vec<[FloorPoint; 2]>| {
+            lines.into_iter().map(|line| line.map(point_dto)).collect()
+        };
+        Self {
+            names: layout
+                .names
+                .into_iter()
+                .map(|room| RoomNameDto {
+                    place: point_dto(room.place),
+                    name: room.name,
+                })
+                .collect(),
+            dividers: lines(layout.dividers),
+            joins: lines(layout.joins),
+            walls: lines(layout.walls),
+            gone: lines(layout.gone),
+            numbers: layout
+                .numbers
+                .into_iter()
+                .map(|room| RoomNumberDto {
+                    place: point_dto(room.place),
+                    number: room.number,
+                })
+                .collect(),
+        }
+    }
+}
+
+impl From<LayoutDto> for Layout {
+    fn from(layout: LayoutDto) -> Self {
+        let lines =
+            |lines: Vec<[PointDto; 2]>| lines.into_iter().map(|line| line.map(point)).collect();
+        Self {
+            names: layout
+                .names
+                .into_iter()
+                .map(|room| RoomName {
+                    place: point(room.place),
+                    name: room.name,
+                })
+                .collect(),
+            dividers: lines(layout.dividers),
+            joins: lines(layout.joins),
+            walls: lines(layout.walls),
+            gone: lines(layout.gone),
+            numbers: layout
+                .numbers
+                .into_iter()
+                .map(|room| RoomNumber {
+                    place: point(room.place),
+                    number: room.number,
                 })
                 .collect(),
         }
@@ -179,6 +279,19 @@ pub struct DashboardDto {
     pub rooms: Vec<RoomDto>,
     pub supplies: Vec<SupplyDto>,
     pub settings: Vec<SettingDto>,
+    pub survey: Option<SurveyDto>,
+}
+
+/// How far the search for the rooms is.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurveyDto {
+    pub number: u16,
+    pub found: usize,
+    pub rooms: usize,
+    pub resting: bool,
+    pub refused: bool,
+    pub thorough: bool,
 }
 
 impl From<DashboardView> for DashboardDto {
@@ -248,6 +361,14 @@ impl From<DashboardView> for DashboardDto {
                     choices: setting.choices,
                 })
                 .collect(),
+            survey: view.survey.map(|survey| SurveyDto {
+                number: survey.number,
+                found: survey.found,
+                rooms: survey.rooms,
+                resting: survey.resting,
+                refused: survey.refused,
+                thorough: survey.thorough,
+            }),
             supplies: snapshot
                 .supplies
                 .into_iter()
@@ -341,7 +462,7 @@ pub async fn connect_robot(state: State<'_, AppState>, robot_id: String) -> Resu
     Ok(())
 }
 
-/// Sends a command and tells whether the robot took it.
+/// Sends a command and tells whether the robot took it. It ends a search for the rooms.
 #[tauri::command]
 pub async fn control_robot(
     state: State<'_, AppState>,
@@ -349,6 +470,7 @@ pub async fn control_robot(
     command: String,
     region_id: Option<String>,
 ) -> Result<bool, ApiError> {
+    state.services.surveys.stop(&robot_id);
     let outcome = ControlRobot::new(state.services.clone())
         .execute(ControlRobotCommand {
             robot_id,
@@ -357,6 +479,45 @@ pub async fn control_robot(
         })
         .await?;
     Ok(outcome == CommandOutcome::Accepted)
+}
+
+/// How a search for the rooms ended.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SurveyReportDto {
+    pub end: &'static str,
+    pub found: usize,
+    pub rooms: usize,
+}
+
+/// Sends the robot to every room number and returns once it is done, which can take hours.
+#[tauri::command]
+pub async fn recognize_rooms(
+    state: State<'_, AppState>,
+    robot_id: String,
+    rooms: Vec<Vec<PointDto>>,
+    thorough: bool,
+) -> Result<SurveyReportDto, ApiError> {
+    let report = RecognizeRooms::new(state.services.clone())
+        .execute(RecognizeRoomsCommand {
+            robot_id,
+            rooms: rooms
+                .into_iter()
+                .map(|cells| cells.into_iter().map(point).collect())
+                .collect(),
+            thorough,
+        })
+        .await?;
+    Ok(SurveyReportDto {
+        end: match report.end {
+            SurveyEnd::Finished => "finished",
+            SurveyEnd::Stopped => "stopped",
+            SurveyEnd::Refused => "refused",
+            SurveyEnd::NeedsHelp => "needsHelp",
+        },
+        found: report.found,
+        rooms: report.rooms,
+    })
 }
 
 /// Changes a setting and tells whether the robot reported the new value.
@@ -397,6 +558,35 @@ pub async fn get_runs(
         .execute(GetFloorQuery { robot_id })
         .await?;
     Ok(runs.into_iter().map(RunDto::from).collect())
+}
+
+#[tauri::command]
+pub async fn get_layout(
+    state: State<'_, AppState>,
+    robot_id: String,
+    map_id: Option<String>,
+) -> Result<LayoutDto, ApiError> {
+    let layout = GetLayout::new(state.services.clone())
+        .execute(GetLayoutQuery { robot_id, map_id })
+        .await?;
+    Ok(layout.into())
+}
+
+#[tauri::command]
+pub async fn save_layout(
+    state: State<'_, AppState>,
+    robot_id: String,
+    map_id: Option<String>,
+    layout: LayoutDto,
+) -> Result<(), ApiError> {
+    ArrangeRooms::new(state.services.clone())
+        .execute(ArrangeRoomsCommand {
+            robot_id,
+            map_id,
+            layout: layout.into(),
+        })
+        .await?;
+    Ok(())
 }
 
 #[tauri::command]
@@ -451,9 +641,9 @@ pub async fn get_traffic(
         .collect())
 }
 
-/// Writes the messages the person chose to a file only they can read.
+/// Writes what the person chose to export to a file only they can read.
 #[tauri::command]
-pub async fn export_traffic(path: PathBuf, contents: String) -> Result<(), ApiError> {
+pub async fn export_text(path: PathBuf, contents: String) -> Result<(), ApiError> {
     write_private(&path, &contents).map_err(file_error)
 }
 

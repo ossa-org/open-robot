@@ -7,6 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use open_robot_app::AppError;
 use serde_json::Value;
 
+use super::protocol::MapRef;
+use super::shadow::map_entry;
 use crate::private_file::keep_private;
 
 const ROTATE_AT_BYTES: u64 = 5_000_000;
@@ -62,6 +64,30 @@ impl SessionLog {
             return;
         };
         self.write_line(&encoded);
+    }
+
+    /// The versions of its maps a robot listed while this log was written, the oldest first.
+    pub fn listed_maps(&self, robot_id: &str) -> Vec<MapRef> {
+        let mut found: Vec<MapRef> = Vec::new();
+        let older = self.path.with_extension("jsonl.1");
+        for path in [&older, &self.path] {
+            let Ok(text) = fs::read_to_string(path) else {
+                continue;
+            };
+            let maps = text
+                .lines()
+                .filter(|line| line.contains("\"pmaps\""))
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .filter(|entry| entry["robot"] == robot_id)
+                .filter_map(|entry| entry.pointer("/detail/pmaps")?.as_array().cloned())
+                .flatten()
+                .filter_map(|map| map_entry(&map));
+            for map in maps {
+                found.retain(|known| *known != map);
+                found.push(map);
+            }
+        }
+        found
     }
 
     fn write_line(&self, line: &str) {
@@ -132,6 +158,32 @@ mod tests {
         assert!(text.contains("\"event\":\"cmd\""));
         assert!(text.contains(":1:***"));
         assert!(!text.contains("secret-token"));
+    }
+
+    #[test]
+    fn finds_the_map_versions_a_robot_listed() {
+        let path = std::env::temp_dir().join(format!(
+            "open-robot-maps-{}-{}.jsonl",
+            std::process::id(),
+            unique_suffix()
+        ));
+        let log = SessionLog::open(&path).expect("log");
+        for (robot, version) in [
+            ("A", "v1"),
+            ("B", "other"),
+            ("A", "v2"),
+            ("A", "v1"),
+            ("A", "v3"),
+        ] {
+            log.record(robot, "state", json!({ "pmaps": [{ "home": version }] }));
+        }
+        let versions: Vec<String> = log
+            .listed_maps("A")
+            .into_iter()
+            .map(|map| map.version)
+            .collect();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(versions, ["v2", "v1", "v3"]);
     }
 
     fn unique_suffix() -> u128 {

@@ -19,6 +19,7 @@ function dashboard(change: Partial<Dashboard>): Dashboard {
     mapId: null,
     rooms: [],
     supplies: [],
+    survey: null,
     settings: [],
     trouble: null,
     ...change,

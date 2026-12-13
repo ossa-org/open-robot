@@ -33,6 +33,12 @@ pub enum AppError {
     UnknownSetting(String),
     #[error("room `{0}` is not on the robot's current map")]
     UnknownRoom(String),
+    #[error("the robot has no map yet")]
+    NoMap,
+    #[error("no room of this map has a number yet")]
+    NoRooms,
+    #[error("the robot already looks for its rooms")]
+    AlreadyRecognizing,
     #[error("credentials for robot `{0}` are missing")]
     MissingCredentials(String),
     #[error("saved credentials for robot `{0}` are unusable; pair the robot again")]

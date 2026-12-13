@@ -38,7 +38,7 @@ type Place = { x: number; y: number; z: number; turn: number; scale: number };
 export type Landscape = Lighting & {
   floor: Floor;
   floorLight: FloorLight;
-  dock: { kind: DockKind; turn: number; scale: number };
+  dock: { kind: DockKind } & Place;
   camera: PerspectiveCamera;
   width: number;
   height: number;
@@ -92,6 +92,26 @@ function lit(room: Texture): Scene {
   return scene;
 }
 
+/** Setting the size throws the old buffers away, so it is done only when it differs. */
+function resize(renderer: WebGLRenderer, width: number, height: number) {
+  const { domElement } = renderer;
+  if (domElement.width !== width || domElement.height !== height) {
+    renderer.setSize(width, height, false);
+  }
+}
+
+/** Puts a picture on a canvas of its own in place of the last one. */
+export function develop(context: CanvasRenderingContext2D, picture: HTMLCanvasElement, width: number, height: number) {
+  const { canvas } = context;
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  context.globalCompositeOperation = "copy";
+  context.imageSmoothingQuality = "high";
+  context.drawImage(picture, 0, 0, width, height);
+}
+
 function enter(look: Look, scene: Scene, lighting: Lighting): RobotModel {
   const { robots, key } = studio!;
   let robot = robots.get(look.id);
@@ -132,7 +152,7 @@ export function photograph(look: Look, shot: Portrait): HTMLCanvasElement | null
   side.zoom = shot.ground ? 1 / FLOOR_ROOM : 1;
   side.updateProjectionMatrix();
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.setSize(shot.pixels, shot.pixels, false);
+  resize(renderer, shot.pixels, shot.pixels);
   const loading = shot.loading && shot.loading.shown < 1 ? shot.loading : null;
   if (loading) {
     finished.constant = frontOf(loading);
@@ -176,12 +196,13 @@ export function photographFloor(look: Look, shot: Landscape): HTMLCanvasElement 
     docks.set(shot.dock.kind, dock);
   }
   dock.light.color.set(shot.light);
+  dock.group.position.set(shot.dock.x, shot.dock.y, shot.dock.z);
   dock.group.rotation.y = shot.dock.turn;
   dock.group.scale.setScalar(shot.dock.scale);
   lightFloor(shot.floor, shot.floorLight);
   landscape.add(shot.floor.group, dock.group);
   renderer.toneMapping = NoToneMapping;
-  renderer.setSize(shot.width, shot.height, false);
+  resize(renderer, shot.width, shot.height);
   renderer.render(landscape, shot.camera);
   shot.floor.group.removeFromParent();
   dock.group.removeFromParent();
