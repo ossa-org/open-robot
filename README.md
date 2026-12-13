@@ -186,5 +186,5 @@ Open Robot is an independent project. It is not made, endorsed or supported by i
 Everyone who has changed something here. Reports from robots we do not own count just as much.
 
 <a href="https://github.com/ossa-org/open-robot/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=ossa-org/open-robot" alt="The people who have contributed to Open Robot">
+  <img src="https://contrib.rocks/image?repo=ossa-org/open-robot&max=100&columns=12" alt="The people who have contributed to Open Robot">
 </a>
