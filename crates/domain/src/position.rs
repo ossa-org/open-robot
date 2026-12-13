@@ -69,6 +69,7 @@ pub struct Run {
     pub kind: RunKind,
     pub map_id: Option<String>,
     pub started_at: u64,
+    pub room: Option<u16>,
     pub segments: Vec<Vec<FloorPoint>>,
 }
 

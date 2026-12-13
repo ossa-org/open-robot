@@ -36,6 +36,7 @@ impl AppState {
             credentials: Arc::new(store.credentials),
             floors: Arc::new(store.floors),
             gateway: Arc::new(MqttRobotGateway::with_log(log)),
+            surveys: Arc::default(),
         };
 
         Ok(Self { services })

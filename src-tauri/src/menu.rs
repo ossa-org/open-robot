@@ -55,6 +55,9 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let robot = SubmenuBuilder::new(app, "Robot")
         .item(&item(app, "rename", "Rename…", None)?)
         .item(&item(app, "map", "Build New Map…", None)?)
+        .item(&item(app, "rooms", "Recognize Rooms…", None)?)
+        .item(&item(app, "every-room", "Map Every Room…", None)?)
+        .item(&item(app, "exportMap", "Export Map…", None)?)
         .separator()
         .item(&item(app, "forget", "Forget…", None)?)
         .build()?;

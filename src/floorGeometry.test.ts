@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Vector3 } from "three";
 import {
   boxOf,
-  dockHeading,
+  estimateBase,
   extentOf,
   floorBounds,
   floorUnder,
@@ -55,7 +55,7 @@ describe("floor geometry", () => {
   });
 
   const place = (bounds = floorBounds([run], null), turn = 0, tilt = 0.9) => {
-    const camera = standCamera(size, inset, wholeFloor(extentOf(boxOf(bounds), 0), size, inset, { turn, tilt }));
+    const camera = standCamera(size, inset, wholeFloor(extentOf(boxOf(bounds), 0), size, inset, { turn, tilt, flat: 0 }));
     return (x: number, y: number) => {
       const [sceneX, sceneZ] = toScene(x, y);
       return onScreen(camera, size, new Vector3(sceneX, 0, sceneZ));
@@ -110,7 +110,7 @@ describe("floor geometry", () => {
 describe("the base", () => {
   const heading = (segments: number[][]) => {
     const runs = [{ ...run, segments }];
-    return dockHeading(runs, floorBounds(runs, null), 0);
+    return estimateBase(runs, floorBounds(runs, null), 0).heading;
   };
 
   it("opens square to the walls, the way the robot left it or came back", () => {
@@ -124,7 +124,36 @@ describe("the base", () => {
 
   it("faces the floor when no drive touched it", () => {
     expect(heading([[1000, 2000, 1000, 4000]])).toBeCloseTo(Math.PI / 2);
-    expect(dockHeading([], floorBounds([], null), 0)).toBeCloseTo((3 * Math.PI) / 2);
+    expect(estimateBase([], floorBounds([], null), 0).heading).toBeCloseTo((3 * Math.PI) / 2);
+  });
+});
+
+describe("the place of the base", () => {
+  const place = (visits: [number, number][], unfinished: string | null = null) => {
+    const runs = visits.map(([x, y], at) => ({
+      ...run,
+      id: `${at}`,
+      startedAt: at,
+      segments: [[x, y, x + 1500, y, x + 1500, y + 2000, x, y]],
+    }));
+    const { x, y } = estimateBase(runs, floorBounds(runs, null), 0, unfinished);
+    return { x, y };
+  };
+  const near = (found: { x: number; y: number }, x: number, y: number) =>
+    expect(Math.hypot(found.x - x, found.y - y)).toBeLessThan(15);
+
+  it("is where the robot set off from and came back to", () => {
+    near(place([[-40, 240], [-40, 240]]), -40, 240);
+    near(place([]), 0, 0);
+  });
+
+  it("is corrected by later runs and not moved by one that strays", () => {
+    near(place([[700, -500], [-40, 240], [-40, 250], [-40, 230]]), -40, 240);
+  });
+
+  it("does not take the middle of a run for a return", () => {
+    const halfway = [{ ...run, segments: [[0, 0, 1500, 0, 600, 300]] }];
+    near(estimateBase(halfway, floorBounds(halfway, null), 0, run.id), 0, 0);
   });
 });
 
@@ -140,7 +169,7 @@ describe("the path", () => {
 });
 
 describe("the camera", () => {
-  const eye = { turn: 0.5, tilt: 0.8, x: 3, z: -2, distance: 60 };
+  const eye = { turn: 0.5, tilt: 0.8, flat: 0, x: 3, z: -2, distance: 60 };
   const camera = standCamera(size, inset, eye);
 
   it("finds the floor under the pointer", () => {

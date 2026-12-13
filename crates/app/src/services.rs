@@ -4,6 +4,7 @@ use crate::ports::{
     CredentialStorePort, FloorStorePort, LocalNetworkPort, PairingPort, RobotDiscoveryPort,
     RobotGatewayPort, RobotRepositoryPort,
 };
+use crate::surveys::Surveys;
 
 #[derive(Clone)]
 pub struct AppServices {
@@ -14,6 +15,7 @@ pub struct AppServices {
     pub credentials: Arc<dyn CredentialStorePort>,
     pub floors: Arc<dyn FloorStorePort>,
     pub gateway: Arc<dyn RobotGatewayPort>,
+    pub surveys: Arc<Surveys>,
 }
 
 impl std::fmt::Debug for AppServices {

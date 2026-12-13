@@ -27,6 +27,8 @@ pub struct Twin {
     current_map: Option<MapRef>,
     run: Option<Run>,
     broken: bool,
+    older_maps: Vec<MapRef>,
+    refused: Vec<(String, String)>,
 }
 
 impl Twin {
@@ -105,28 +107,62 @@ impl Twin {
     /// The map and version to send a room start with.
     ///
     /// The version the robot last took a room command with comes first. The listed one
-    /// can be a draft the robot refuses. A version it has just refused goes last.
-    pub fn map_for(&self, room: &RoomTarget) -> Option<MapRef> {
-        let listed = self
-            .shadow
-            .maps()
-            .into_iter()
-            .find(|map| map.id == room.map_id)
-            .map(|map| map.version);
-        let refused = self.shadow.refused_version(&room.map_id);
-        let versions: Vec<String> = [room.map_version.clone(), listed]
-            .into_iter()
-            .flatten()
-            .filter(|version| !version.is_empty())
-            .collect();
+    /// can be a draft the robot refuses. One it has refused for this room in this session is used
+    /// only when there is no other.
+    pub fn map_for(&mut self, room: &RoomTarget) -> Option<MapRef> {
+        if let Some(version) = self.shadow.refused_version(&room.map_id)
+            && let Some(id) = self.shadow.last_room()
+        {
+            let refused = (id, version);
+            if !self.refused.contains(&refused) {
+                self.refused.push(refused);
+            }
+        }
+        let mut versions = self.versions_of(&room.map_id);
+        if let Some(version) = room.map_version.clone().filter(|text| !text.is_empty()) {
+            versions.insert(0, version);
+        }
         versions
             .iter()
-            .find(|version| Some(*version) != refused.as_ref())
+            .find(|version| {
+                !self
+                    .refused
+                    .contains(&(room.id.clone(), (*version).clone()))
+            })
             .or_else(|| versions.first())
             .map(|version| MapRef {
                 id: room.map_id.clone(),
                 version: version.clone(),
             })
+    }
+
+    /// Versions of a map, the likeliest first: the listed one, those of the schedule, then those
+    /// listed in earlier sessions, the newest first.
+    fn versions_of(&self, map_id: &str) -> Vec<String> {
+        let listed = self.shadow.maps().into_iter();
+        let scheduled = self
+            .shadow
+            .scheduled_rooms()
+            .into_iter()
+            .map(|room| MapRef {
+                id: room.map_id,
+                version: room.map_version.unwrap_or_default(),
+            });
+        let mut versions = Vec::new();
+        for map in listed
+            .chain(scheduled)
+            .chain(self.older_maps.iter().rev().cloned())
+        {
+            if map.id == map_id && !map.version.is_empty() && !versions.contains(&map.version) {
+                versions.push(map.version);
+            }
+        }
+        versions
+    }
+
+    /// Versions of its maps the robot listed in earlier sessions, the oldest first.
+    pub fn remember_maps(&mut self, maps: Vec<MapRef>) {
+        self.older_maps = maps;
     }
 
     pub fn snapshot(&self, now: Instant) -> RobotSnapshot {
@@ -147,7 +183,13 @@ impl Twin {
                 .as_ref()
                 .map(Duration::as_secs),
             run: self.run.clone(),
+            map_versions: self
+                .floor_id()
+                .map(|map_id| self.versions_of(&map_id))
+                .unwrap_or_default(),
             map_id: self.floor_id(),
+            mission_id: self.shadow.mission_id(),
+            scheduled_rooms: self.shadow.scheduled_rooms(),
             rooms: self.shadow.rooms(),
             not_ready: self.shadow.not_ready(),
             supplies: self.shadow.supplies(),
@@ -187,14 +229,19 @@ impl Twin {
                 kind: self.shadow.run_kind(),
                 map_id: None,
                 started_at: epoch_secs,
+                room: self.shadow.only_room(),
                 segments: Vec::new(),
             });
             self.broken = true;
         }
         let map_id = self.floor_id();
+        let was_called_back = self.shadow.was_called_back();
         let Some(run) = self.run.as_mut() else {
             return;
         };
+        if was_called_back {
+            run.room = None;
+        }
         if map_id.is_some() && map_id != run.map_id {
             run.map_id = map_id;
             run.segments.clear();
@@ -364,6 +411,43 @@ mod tests {
     }
 
     #[test]
+    fn a_run_knows_the_only_room_it_was_sent_to() {
+        let start = |regions: Value| {
+            let mut scene = Scene::new(driving("clean", "m1"));
+            scene.report(json!({
+                "lastCommand": { "command": "start", "pmap_id": "home", "regions": regions },
+            }));
+            scene.at(0, 0);
+            scene.report(json!({ "lastCommand": { "command": "pause", "regions": null } }));
+            scene.at(100, 0);
+            scene.twin.snapshot(scene.now).run.expect("run").room
+        };
+        assert_eq!(start(json!([{ "region_id": "5", "type": "rid" }])), Some(5));
+        assert_eq!(start(json!([{ "region_id": "5", "type": "zid" }])), None);
+        assert_eq!(
+            start(json!([{ "region_id": "5" }, { "region_id": "7" }])),
+            None
+        );
+        assert_eq!(start(Value::Null), None);
+    }
+
+    #[test]
+    fn a_run_that_was_called_back_does_not_stand_for_the_room() {
+        let mut scene = Scene::new(driving("clean", "m1"));
+        scene.report(json!({
+            "lastCommand": {
+                "command": "start",
+                "pmap_id": "home",
+                "regions": [{ "region_id": "5", "type": "rid" }],
+            },
+        }));
+        scene.at(0, 0);
+        scene.report(json!({ "lastCommand": { "command": "dock", "regions": null } }));
+        scene.at(100, 0);
+        assert_eq!(scene.twin.snapshot(scene.now).run.expect("run").room, None);
+    }
+
+    #[test]
     fn a_docked_robot_records_nothing() {
         let mut scene = Scene::new(json!({
             "pmaps": [{ "home": "v1" }],
@@ -519,17 +603,31 @@ mod tests {
             map_version: version.map(str::to_owned),
         };
         let version =
-            |scene: &Scene, room: RoomTarget| scene.twin.map_for(&room).map(|map| map.version);
+            |scene: &mut Scene, room: RoomTarget| scene.twin.map_for(&room).map(|map| map.version);
         let mut scene = Scene::new(json!({ "pmaps": [{ "home": "draft" }] }));
-        assert_eq!(version(&scene, room(Some("v1"))).as_deref(), Some("v1"));
-        assert_eq!(version(&scene, room(None)).as_deref(), Some("draft"));
+        assert_eq!(version(&mut scene, room(Some("v1"))).as_deref(), Some("v1"));
+        assert_eq!(version(&mut scene, room(None)).as_deref(), Some("draft"));
 
         scene.report(json!({
             "lastCommand": { "command": "start", "pmap_id": "home", "user_pmapv_id": "v1",
                 "regions": [{ "region_id": "5", "type": "rid" }] },
             "cleanMissionStatus": { "phase": "charge", "cycle": "none", "error": 224 },
         }));
-        assert_eq!(version(&scene, room(Some("v1"))).as_deref(), Some("draft"));
-        assert_eq!(scene.twin.snapshot(scene.now).rooms[0].map_version, None);
+        assert_eq!(
+            version(&mut scene, room(Some("v1"))).as_deref(),
+            Some("draft")
+        );
+        assert!(scene.twin.snapshot(scene.now).rooms.is_empty());
+
+        scene.twin.remember_maps(
+            ["v0", "v1"]
+                .map(|version| MapRef {
+                    id: "home".to_owned(),
+                    version: version.to_owned(),
+                })
+                .to_vec(),
+        );
+        scene.report(json!({ "lastCommand": { "user_pmapv_id": "draft" } }));
+        assert_eq!(version(&mut scene, room(None)).as_deref(), Some("v0"));
     }
 }

@@ -55,6 +55,16 @@ describe("the inner walls", () => {
     expect(close.every(([[fromX], [toX]]) => Math.min(fromX, toX) > 500)).toBe(true);
   });
 
+  it("go on behind a door, where each part alone is too short to tell", () => {
+    const beside: Point[] = [[5000, 2200], [7800, 2200]];
+    const through: Point[] = [[6600, 2200], [6600, 1300]];
+    const beyond: Point[] = [[7800, 1300], [5000, 1300]];
+    const narrow: Point[] = [[4800, 1100], [8000, 1100], [8000, 2400], [4800, 2400]];
+    const walls = estimatePartitions([beside, through, beyond], [narrow]).filter(([[, from], [, to]]) => from === to);
+    expect(walls).toHaveLength(2);
+    expect(walls.every(([[, y]]) => y > 1400 && y < 2100)).toBe(true);
+  });
+
   it("are not guessed without a drive beside them", () => {
     expect(estimatePartitions([[[200, 200], [7800, 200], [7800, 3800]]], [home])).toEqual([]);
     expect(estimatePartitions([], [])).toEqual([]);

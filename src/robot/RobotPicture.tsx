@@ -1,13 +1,13 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
 import type { Mood, Motion } from "../model";
 import { lookOf } from "./looks";
-import { FLOOR_ROOM, photograph } from "./studio";
+import { develop, FLOOR_ROOM, photograph } from "./studio";
 
 const TURN_PER_PIXEL = 0.012;
 const THREE_QUARTER = 2;
 const SMALL = 64;
-const FRAME_MS = 1000 / 30;
-const CALM_FRAME_MS = 1000 / 20;
+const FRAME_MS = 1000 / 60;
+const CALM_FRAME_MS = 1000 / 30;
 const SPEED = 0.55;
 const SEARCH_PACE = 0.5;
 const SEARCH_LIGHT = 0.6;
@@ -54,6 +54,7 @@ export function RobotPicture({
 }: RobotPictureProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const turn = useRef(THREE_QUARTER);
+  const paint = useRef<{ light: string; dark: boolean } | null>(null);
   const scene = useRef({
     travelled: 0,
     clock: 0,
@@ -76,21 +77,24 @@ export function RobotPicture({
     }
     const pixels = Math.round(side * (window.devicePixelRatio || 1));
     const small = size < SMALL;
-    const light = getComputedStyle(canvas).getPropertyValue("--light").trim();
+    paint.current ??= {
+      light: getComputedStyle(canvas).getPropertyValue("--light").trim(),
+      dark: isDark(canvas),
+    };
+    const { light, dark } = paint.current;
     const picture = photograph(look, {
       pixels: small ? pixels * 2 : pixels,
       turn: turn.current,
       light,
-      dark: isDark(canvas),
+      dark,
       ground: motion ? scene.current : null,
       loading: scene.current,
     });
-    canvas.width = pixels;
-    canvas.height = pixels;
     if (picture) {
-      context.imageSmoothingQuality = "high";
-      context.drawImage(picture, 0, 0, pixels, pixels);
+      develop(context, picture, pixels, pixels);
     } else {
+      canvas.width = pixels;
+      canvas.height = pixels;
       context.fillStyle = light;
       context.beginPath();
       context.arc(pixels / 2, pixels / 2, pixels * 0.4, 0, Math.PI * 2);
@@ -98,11 +102,17 @@ export function RobotPicture({
     }
   });
 
-  useEffect(() => draw(), [look, mood, size]);
+  useEffect(() => {
+    paint.current = null;
+    draw();
+  }, [look, mood, size]);
 
   useEffect(() => {
     const scheme = window.matchMedia("(prefers-color-scheme: dark)");
-    const redraw = () => draw();
+    const redraw = () => {
+      paint.current = null;
+      draw();
+    };
     scheme.addEventListener("change", redraw);
     return () => scheme.removeEventListener("change", redraw);
   }, []);

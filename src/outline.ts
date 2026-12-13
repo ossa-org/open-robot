@@ -1,5 +1,5 @@
 import { estimatePartitions, type Partition } from "./partitions";
-import type { Run } from "./types";
+import type { Pose, Run } from "./types";
 
 type Point = [number, number];
 /** A closed line around a part of the floor, in map millimetres. */
@@ -10,6 +10,7 @@ export type Home = { outlines: Outline[]; partitions: Partition[] };
 const CELL_MM = 80;
 const ROBOT_MM = 170;
 const BRIDGE_CELLS = 7;
+const LONGEST_GAP_MM = 4_000;
 const SMALLEST_MM2 = 1_500_000;
 const SHORTEST_DRIVE_MM = 6_000;
 const TOLERANCE_MM = 190;
@@ -18,34 +19,52 @@ const JOG_MM = 360;
 const SNUG_CELLS = 6;
 const BEHIND_BASE_MM = 400;
 const STRAIGHTEN = Math.PI / 7;
+const HELD_MM = 160;
+const HELD_END_MM = 400;
 
 type Grid = { width: number; height: number; cells: Uint8Array };
 
 /**
  * Guesses the walls of the home from where the robot drove. A robot that maps follows the
  * walls, so the ground inside its loops belongs to the floor, narrow gaps are closed, and
- * edges that nearly follow the main direction of the walls are made to follow it. `base` is the
- * heading in which the base opens: the wall behind it leaves room for it.
+ * edges that nearly follow the main direction of the walls are made to follow it. `base` is
+ * where the base stands: the wall behind it leaves room for it. `walls` is the direction of the
+ * walls when it is known. A wall that comes out close to one in `held` takes its place.
  */
-export function estimateHome(runs: Run[], base: number | null = null): Home {
+export function estimateHome(
+  runs: Run[],
+  base: Pose | null = null,
+  walls: number | null = null,
+  held: Home | null = null,
+): Home {
   const segments = drives(runs);
-  const { angle, length } = mainDirection(segments);
+  const main = mainDirection(segments);
+  const length = main.length;
+  const angle = walls ?? main.angle;
   if (length < SHORTEST_DRIVE_MM) {
     return { outlines: [], partitions: [] };
   }
   const turned = segments.map((segment) => pairs(segment).map((point) => rotate(point, -angle)));
-  const all = turned.flat();
   const pad = (BRIDGE_CELLS + 4) * CELL_MM;
-  const left = Math.min(...all.map(([x]) => x)) - pad;
-  const low = Math.min(...all.map(([, y]) => y)) - pad;
+  let [left, low, right, high] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const points of turned) {
+    for (const [x, y] of points) {
+      [left, low, right, high] = [Math.min(left, x), Math.min(low, y), Math.max(right, x), Math.max(high, y)];
+    }
+  }
+  [left, low] = [left - pad, low - pad];
   const grid: Grid = {
-    width: Math.ceil((Math.max(...all.map(([x]) => x)) + pad - left) / CELL_MM),
-    height: Math.ceil((Math.max(...all.map(([, y]) => y)) + pad - low) / CELL_MM),
+    width: Math.ceil((right + pad - left) / CELL_MM),
+    height: Math.ceil((high + pad - low) / CELL_MM),
     cells: new Uint8Array(),
   };
   grid.cells = new Uint8Array(grid.width * grid.height);
+  const toGrid = ([x, y]: Point): Point => [(x - left) / CELL_MM, (y - low) / CELL_MM];
   for (const points of turned) {
-    drive(grid, points.map(([x, y]) => [(x - left) / CELL_MM, (y - low) / CELL_MM]));
+    drive(grid, points.map(toGrid));
+  }
+  for (const gap of gapsIn(runs)) {
+    drive(grid, gap.map((point) => toGrid(rotate(point, -angle))));
   }
   const closed = spread(spread(grid, BRIDGE_CELLS, 1), BRIDGE_CELLS, 0);
   fillHoles(closed);
@@ -53,18 +72,23 @@ export function estimateHome(runs: Run[], base: number | null = null): Home {
     const [column, row] = [Math.floor((x - left) / CELL_MM), Math.floor((y - low) / CELL_MM)];
     return column >= 0 && column < grid.width && row >= 0 && grid.cells[row * grid.width + column] === 1;
   };
+  const turn = (point: Point) => rotate(point, -angle);
+  const origin: Point = base ? turn([base.x, base.y]) : [0, 0];
+  const stood = (held?.outlines ?? []).flatMap((outline) => sidesOf(outline.map(turn)));
   const outlines = trace(closed)
     .map((loop) => loop.map(([x, y]): Point => [x * CELL_MM + left, y * CELL_MM + low]))
     .filter((loop) => area(loop) > SMALLEST_MM2)
     .map((loop) => {
       const sides = settle(snug(settle(sidesOf(simplify(loop))), isDriven));
-      const roomy = base === null ? sides : leaveRoom(sides, base - angle);
-      return cornersOf(roomy);
+      const roomy = base ? leaveRoom(sides, base.heading - angle, origin) : sides;
+      return cornersOf(roomy.map((side) => holdSide(side, stood)));
     });
   const back = (point: Point) => rotate(point, angle);
   return {
     outlines: outlines.map((outline) => outline.map(back)),
-    partitions: estimatePartitions(turned, outlines).map(([from, to]) => [back(from), back(to)]),
+    partitions: estimatePartitions(turned, outlines, origin).map(([from, to]) =>
+      holdPartition([back(from), back(to)], held?.partitions ?? []),
+    ),
   };
 }
 
@@ -75,6 +99,20 @@ export function wallDirection(runs: Run[]): number {
 
 function drives(runs: Run[]): number[][] {
   return runs.flatMap((run) => run.segments).filter((segment) => segment.length >= 4);
+}
+
+/** Where a robot lost its place for a moment, it still went from one end of the gap to the other. */
+function gapsIn(runs: Run[]): Point[][] {
+  return runs.flatMap(({ segments }) =>
+    segments.slice(1).flatMap((next, at): Point[][] => {
+      const before = segments[at];
+      if (before.length < 4 || next.length < 4) {
+        return [];
+      }
+      const gap: Point[] = [[before[before.length - 2], before[before.length - 1]], [next[0], next[1]]];
+      return apart(gap[0], gap[1]) <= LONGEST_GAP_MM ? [gap] : [];
+    }),
+  );
 }
 
 function pairs(segment: number[]): Point[] {
@@ -337,15 +375,49 @@ function snug(sides: Side[], isDriven: (x: number, y: number) => boolean): Side[
 }
 
 /** The base stands in front of a wall, not in it. */
-function leaveRoom(sides: Side[], opens: number): Side[] {
+function leaveRoom(sides: Side[], opens: number, base: Point): Side[] {
   const isLevel = Math.abs(Math.sin(opens)) > Math.SQRT1_2;
   const behind = -Math.sign(isLevel ? Math.sin(opens) : Math.cos(opens));
-  return sides.map((side, at) => {
-    const ends = [sides[(at + sides.length - 1) % sides.length].at, sides[(at + 1) % sides.length].at];
-    const faces = side.kind === (isLevel ? "level" : "upright") && Math.min(...ends) < 0 && Math.max(...ends) > 0;
-    const away = side.at * behind;
-    return faces && away > -JOG_MM && away < BEHIND_BASE_MM ? { ...side, at: behind * BEHIND_BASE_MM } : side;
+  const [along, at] = isLevel ? base : [base[1], base[0]];
+  return sides.map((side, index) => {
+    const ends = [sides[(index + sides.length - 1) % sides.length].at, sides[(index + 1) % sides.length].at];
+    const faces =
+      side.kind === (isLevel ? "level" : "upright") && Math.min(...ends) < along && Math.max(...ends) > along;
+    const away = (side.at - at) * behind;
+    return faces && away > -JOG_MM && away < BEHIND_BASE_MM ? { ...side, at: at + behind * BEHIND_BASE_MM } : side;
   });
+}
+
+/** A wall that moved less than the robot is wide has not moved. */
+function holdSide(side: Side, stood: Side[]): Side {
+  if (side.kind === "slanted") {
+    return side;
+  }
+  const axis = side.kind === "level" ? 0 : 1;
+  const reach = ({ from, to }: Side) => [Math.min(from[axis], to[axis]), Math.max(from[axis], to[axis])];
+  const [start, end] = reach(side);
+  const near = stood
+    .filter((other) => {
+      const [otherStart, otherEnd] = reach(other);
+      const shared = Math.min(end, otherEnd) - Math.max(start, otherStart);
+      return other.kind === side.kind && Math.abs(other.at - side.at) < HELD_MM && shared > 0;
+    })
+    .sort((a, b) => Math.abs(a.at - side.at) - Math.abs(b.at - side.at))[0];
+  return near ? { ...side, at: near.at } : side;
+}
+
+function holdPartition(wall: Partition, stood: Partition[]): Partition {
+  const [from, to] = wall;
+  const length = apart(from, to) || 1;
+  const beside = ([x, y]: Point) =>
+    Math.abs((to[0] - from[0]) * (y - from[1]) - (x - from[0]) * (to[1] - from[1])) / length;
+  const same = stood.find(
+    ([start, end]) =>
+      beside(start) < HELD_MM &&
+      beside(end) < HELD_MM &&
+      Math.max(apart(start, from), apart(end, to)) < HELD_END_MM,
+  );
+  return same ?? wall;
 }
 
 function cornersOf(sides: Side[]): Point[] {

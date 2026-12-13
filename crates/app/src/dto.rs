@@ -5,6 +5,7 @@ use open_robot_domain::{
 
 use crate::error::AppError;
 use crate::ports::{LinkState, LinkTrouble, RobotSnapshot};
+use crate::surveys::Survey;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DiscoveredRobotView {
@@ -58,6 +59,7 @@ pub struct DashboardView {
     pub available_commands: Vec<RobotCommand>,
     pub notice: Option<Notice>,
     pub snapshot: RobotSnapshot,
+    pub survey: Option<Survey>,
 }
 
 impl DashboardView {
@@ -91,6 +93,7 @@ impl DashboardView {
                         .map(|trouble| Notice::unreachable(trouble == LinkTrouble::Refusing))
                 }),
             snapshot,
+            survey: None,
         }
     }
 }

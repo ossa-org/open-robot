@@ -28,6 +28,9 @@ impl GetDashboard {
             .ok_or_else(|| AppError::RobotNotPaired(robot_id.as_str().to_owned()))?;
         let mut snapshot = self.services.gateway.snapshot(&robot_id).await;
         snapshot.rooms = known_rooms(&self.services, &robot_id, &snapshot).await?;
-        Ok(DashboardView::from_snapshot(&robot, snapshot))
+        Ok(DashboardView {
+            survey: self.services.surveys.get(&robot_id),
+            ..DashboardView::from_snapshot(&robot, snapshot)
+        })
     }
 }

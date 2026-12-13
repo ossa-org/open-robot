@@ -13,7 +13,7 @@ use open_robot_app::{
 use open_robot_domain::{NoticeLevel, RobotCommand};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager, Wry};
+use tauri::{AppHandle, Manager, Window, Wry};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::state::AppState;
@@ -93,6 +93,7 @@ pub fn handle(app: &AppHandle, id: &str) -> bool {
 
 async fn control(app: AppHandle, command: String, robot_id: String) {
     let services = app.state::<AppState>().services.clone();
+    services.surveys.stop(&robot_id);
     let outcome = ControlRobot::new(services)
         .execute(ControlRobotCommand {
             robot_id,
@@ -119,6 +120,17 @@ pub fn open_window(app: &AppHandle) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+/// Puts the window away. The robots stay connected, runs are still recorded, and the menu bar icon,
+/// the Dock or another start of the app brings the window back.
+pub fn hide_window(window: &Window) {
+    if window.is_fullscreen().unwrap_or(false) {
+        let _ = window.set_fullscreen(false);
+    }
+    if let Err(error) = window.hide() {
+        tracing::warn!(%error, "the window was not hidden");
     }
 }
 
@@ -295,6 +307,7 @@ mod tests {
 
     fn dashboard(link: LinkState, phase: &str) -> DashboardView {
         DashboardView {
+            survey: None,
             robot: PairedRobotView {
                 id: "A1".to_owned(),
                 name: Some("Dusty".to_owned()),

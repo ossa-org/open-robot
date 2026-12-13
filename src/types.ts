@@ -35,6 +35,7 @@ export type Run = {
   kind: "clean" | "mapping";
   mapId: string | null;
   startedAt: number;
+  room?: number | null;
   segments: number[][];
 };
 
@@ -78,4 +79,8 @@ export type Dashboard = {
   rooms: Room[];
   supplies: { id: string; label: string }[];
   settings: Setting[];
+  survey: Survey | null;
 };
+
+/** How far the robot is with looking for its rooms. `resting` is the time between two of them. */
+export type Survey = { number: number; found: number; rooms: number; resting: boolean; refused: boolean; thorough: boolean };

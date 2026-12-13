@@ -50,7 +50,7 @@ A scan also moves a paired robot to the address it was found at.
 
 Pairing opens TLS on port 8883 and asks for the password until the robot answers or 45 seconds pass. The robot answers while HOME has been held long enough. A robot that keeps its password in the cloud says so, and the app stops asking. The password is stored next to the robot. A password that does not match the `:1:` form is unusable and the robot must be paired again.
 
-Connect opens one MQTT 3.1.1 session over that same TLS port. The client id and the username are the BLID. The session does not wait for a subscription acknowledgement, because the 600 series on firmware 3.5 never sends one. The robot publishes its reported shadow; the session deep-merges it and emits `robot-changed`. A dropped or silent session is announced and retried after 1, 2, 4, and up to 30 seconds. A refused password stops the retries. Selecting a robot in the sidebar connects. Forget disconnects and deletes the robot, its password, and its runs. Quitting the app closes every session, which frees the robot's only local slot.
+Connect opens one MQTT 3.1.1 session over that same TLS port. The client id and the username are the BLID. The session does not wait for a subscription acknowledgement, because the 600 series on firmware 3.5 never sends one. The robot publishes its reported shadow; the session deep-merges it and emits `robot-changed`. A dropped or silent session is announced and retried after 1, 2, 4, and up to 30 seconds. A refused password stops the retries. Selecting a robot in the sidebar connects. Forget disconnects and deletes the robot, its password, and its runs. Closing the window only hides it: the sessions stay open and runs are still recorded, and the menu bar icon, the Dock or another start of the app brings the window back. Quitting the app closes every session, which frees the robot's only local slot.
 
 A drive command is published to the topic `cmd`. Pause, resume, stop, dock, and train are the bare action:
 
@@ -62,7 +62,15 @@ The robot repeats a command it takes in `lastCommand`, with the same `time`. A c
 
 A whole-home start names no map, as in dorita980 and Home Assistant. Naming one only adds a way to be refused. Explicit nulls are dropped by lewis 22.52.
 
-A room start names its map, a version, `ordered`, and one region. The version is the one the robot last took a room command with, because the version listed in `pmaps` can be a draft it refuses with error 224. After that error the other version is tried. The robot lists only the rooms of its last command, so the app remembers them per map, with the version.
+A room start names its map, a version, `ordered`, and one region. The version is the one the robot last took a room command with, because the version listed in `pmaps` can be a draft it refuses with error 224. After that error another version is tried: the listed one, then those the session log has from earlier. The robot lists only the rooms of its last command, so the app remembers them per map, with the version. Rooms of a refused command are not remembered.
+
+"Recognize Rooms" finds the robot's number for every room, because a robot does not list its rooms. The interface sends the rooms it estimated, and `RecognizeRooms` does the rest in the background, also with the window closed. It goes through the rooms the robot's own schedule names, or through the numbers from 1 when there are none. A robot answers a wrong room or map version with error 224 about nine seconds later and complains out loud, so `TryRoom` waits for each answer, and other map versions are only tried until one is taken. Then `Stay` in the domain tells from the positions in which room the robot works: on its way it gets ahead, at work it goes back and forth, so six metres of path that end near where they began are enough. Then the robot is called home, and the number is kept in the layout with its place. The search ends when every room the robot named, or every room of the app, has a number, when six guessed numbers in a row lead nowhere, or when the robot refuses two rooms it named itself. It waits while the battery is low, stops when the robot needs help, and any command a person gives ends it. A later search goes on with the rooms that are missing.
+
+"Map Every Room" runs the same command with `thorough`: the robot cleans every known room to the end, the least known one first. A run keeps the number of the room it was started for. A robot keeps to the room it cleans, so `src/territories.ts` gives each part of the floor to the room the robot worked in there, and the inner walls are drawn between the rooms, open where the robot drove through. Such rooms replace the estimated ones. They count once every known room was cleaned, and a drive that was called back does not stand for its room. Walls, lines and names a person added stay.
+
+An inner wall has to hold on to the home: `src/standing.ts` drops one with no way along walls and doors to the outer walls. What stands free is an obstacle. `src/obstacles.ts` finds the small places a cleaning drive went all the way around. Walls are estimated from all the drives, but things get moved, so for an obstacle the latest drive at that place decides. It is drawn as a low block in 3D and as a thin outline in 2D. The robot does not report heights, so all blocks are equally high.
+
+In 2D `src/blueprint.ts` draws the map as a plan on the same canvas, without the 3D model: grid, filled walls, openings, lengths, and symbols for the robot and its base.
 
 A cleaning robot takes `dock` and keeps cleaning. The app pauses it first and waits until it stands still. If it has not after 10 seconds, the app stops it.
 
@@ -74,7 +82,7 @@ The domain phase rules describe what a phase usually allows. The control command
 
 ### Pictures of robots
 
-`src/robot` draws every robot from code, with no photographs and no model files. `looks.ts` maps the stock number a robot reports to one of eleven looks and to a display name. `shapes.ts` and `build.ts` turn a look into a three.js solid. `studio.ts` owns the only WebGL context and takes a still picture on request, which the sidebar, the sheets, the details and the map copy into their own canvas. `floor.ts` paints the driven floor for the map, `passes.ts` counts how often the robot was there, `outline.ts` and `partitions.ts` estimate the outer and inner walls, `dock.ts` builds the base, and `floorGeometry.ts` aims the camera so that it stays between the toolbar and the controls. Nothing is rendered while nothing changes. A robot it does not know gets a plain round one.
+`src/robot` draws every robot from code, with no photographs and no model files. `looks.ts` maps the stock number a robot reports to one of eleven looks and to a display name. `shapes.ts` and `build.ts` turn a look into a three.js solid. `studio.ts` owns the only WebGL context and takes a still picture on request, which the sidebar, the sheets, the details and the map copy into their own canvas. `floor.ts` paints the driven floor for the map in parts, and the newest metres of a drive are drawn live in its shader because painting is slow. `trail.ts` plays the reported positions back a little over a second late, so the robot moves evenly between them. `passes.ts` counts how often the robot was there, `outline.ts` and `partitions.ts` estimate the outer and inner walls, `plan.ts` decides when that estimate is made again, `rooms.ts` divides the floor into rooms, `layout.ts` applies what a person named, divided or joined, `walls.ts` adds the walls they drew and drops the ones they took away, `dock.ts` builds the base, and `floorGeometry.ts` aims the camera so that it stays between the toolbar and the controls. Nothing is rendered while nothing changes. A robot it does not know gets a plain round one.
 
 ### Menu bar
 
@@ -94,7 +102,7 @@ Only one local MQTT client can be connected. While this app holds the session, t
 
 ## Data stores
 
-SQLite file `robots.sqlite3` lives in the Tauri app data directory. It holds paired robots, their passwords, the last 60 runs of each robot, and remembered rooms. The file is readable by its owner only.
+SQLite file `robots.sqlite3` lives in the Tauri app data directory. It holds paired robots, their passwords, the last 60 runs of each robot, remembered rooms, and the layout of each map: names, lines and walls a person added, and the robot's room numbers. The file is readable by its owner only.
 
 `session.jsonl` in that same directory is the session log, one JSON object per line. View → Show Log opens it. At 5 MB it moves to `session.jsonl.1`, which replaces the one before.
 
@@ -108,6 +116,8 @@ SQLite file `robots.sqlite3` lives in the Tauri app data directory. It holds pai
 | `position`, `position_requests` | The robot finds or loses its place or its map, or the app starts or stops asking |
 | `unreadable` | A topic sends something the app does not understand, once per session |
 | `app` | The app starts, scans, or pairs, and every failed request, interface fault, and panic |
+
+"Export Map" writes one JSON file: the stored drives, the estimated walls and rooms with their names, and the room numbers the robot named. `src/mapFile.ts` leaves out the robot id, its address, the password, map ids, and dates. The shape of the home is in it, so it is written readable by its owner only.
 
 The log does not contain the robot password. It does contain the robot id, its LAN address, and map and room ids. The path the robot drove is in the database, not here. The database file stays closed when reading the log.
 

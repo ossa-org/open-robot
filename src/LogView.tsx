@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Copy, Download, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { errorMessage, exportTraffic, getTraffic } from "./api";
+import { errorMessage, exportText, getTraffic } from "./api";
 import { pickLogPath } from "./native";
 import { filterRows, KINDS, pretty, toJsonLines, toLines, toRow, type Kind, type Row } from "./traffic";
 
@@ -141,7 +141,7 @@ export function LogView({ robotId }: { robotId: string }) {
     const contents = toJsonLines(taken);
     const path = await pickLogPath(`Open Robot ${stamp}.jsonl`);
     if (path) {
-      await exportTraffic(path, contents)
+      await exportText(path, contents)
         .then(() => setNote("Saved"))
         .catch((reason) => setNote(errorMessage(reason)));
     }

@@ -7,21 +7,31 @@ import {
   discoverRobots,
   errorMessage,
   exportRobots,
+  exportText,
   forgetRobot,
   getDashboard,
+  getLayout,
   getRuns,
   importRobots,
   listRobots,
+  recognizeRooms,
+  type SurveyReport,
   renameRobot,
+  saveLayout,
 } from "./api";
 import { BuildMap } from "./BuildMap";
+import { RecognizeRooms } from "./RecognizeRooms";
+import { roomsOfHome } from "./roomsOfHome";
 import { Details } from "./Details";
+import { NO_LAYOUT, type Layout } from "./layout";
+import { mapFile } from "./mapFile";
 import { ignoredText, robotName, runsOnMap } from "./model";
 import {
   confirmExport,
   confirmForget,
   pickExportPath,
   pickImportPath,
+  pickMapPath,
   popupMenu,
 } from "./native";
 import { RobotPicture } from "./robot/RobotPicture";
@@ -32,14 +42,17 @@ import { storedView, storeView, type View } from "./view";
 import type { Command, Dashboard, Notice, PairedRobot, Run } from "./types";
 
 const MESSAGE_MS = 6000;
+const ADVICE_MS = 10 * 60 * 1000;
+const SURVEY_POLL_MS = 3000;
 
-type Sheet = { kind: "add"; target: PairedRobot | null } | { kind: "map" } | null;
+type Sheet = { kind: "add"; target: PairedRobot | null } | { kind: "map" } | { kind: "rooms"; thorough: boolean } | null;
 
 export function App() {
   const [robots, setRobots] = useState<PairedRobot[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dashboards, setDashboards] = useState<Record<string, Dashboard>>({});
   const [runs, setRuns] = useState<Run[]>([]);
+  const [kept, setKept] = useState<{ key: string; layout: Layout } | null>(null);
   const [pending, setPending] = useState<Command | null>(null);
   const [message, setMessage] = useState<Notice | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -55,8 +68,17 @@ export function App() {
   const live = dashboard?.run ?? null;
   const runId = live?.id;
   const mapId = dashboard?.mapId ?? null;
-  const floor = useMemo(() => runsOnMap(runs, live, mapId), [runs, live, mapId]);
+  const liveMap = live?.mapId;
+  const past = useMemo(() => runsOnMap(runs, live, mapId).past, [runs, runId, liveMap, mapId]);
+  const current = useMemo(() => runsOnMap(runs, live, mapId).current, [runs, live, mapId]);
+  const floor = useMemo(() => ({ past, current }), [past, current]);
+  const layoutMap = mapId ?? runs.find((run) => run.mapId !== null)?.mapId ?? null;
+  const layoutKey = `${selectedId} ${layoutMap}`;
+  const layout = kept?.key === layoutKey ? kept.layout : NO_LAYOUT;
+  const survey = dashboard?.survey ?? null;
   const hasMap = floor.past.length + floor.current.length > 0;
+  const hasRooms = hasMap && (dashboard?.keepsMaps ?? false);
+  const hasNumbers = hasRooms && layout.numbers.length > 0;
 
   const warn = useCallback((title: string) => {
     setMessage({ level: "warning", title, detail: null });
@@ -125,10 +147,45 @@ export function App() {
   }, [selectedId, runId]);
 
   useEffect(() => {
+    if (!selectedId) {
+      return;
+    }
+    let active = true;
+    getLayout(selectedId, layoutMap)
+      .then((found) => active && setKept({ key: layoutKey, layout: found }))
+      .catch((error) => active && warn(errorMessage(error)));
+    return () => {
+      active = false;
+    };
+  }, [selectedId, layoutMap, layoutKey, survey?.found, warn]);
+
+  useEffect(() => {
+    if (!selectedId || !survey) {
+      return;
+    }
+    const timer = window.setInterval(() => void refresh(selectedId), SURVEY_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [selectedId, survey !== null, refresh]);
+
+  /** A layout that was not read yet must not be replaced by an empty one. */
+  async function arrange(next: Layout) {
+    if (!selectedId || kept?.key !== layoutKey) {
+      return;
+    }
+    setKept({ key: layoutKey, layout: next });
+    try {
+      await saveLayout(selectedId, layoutMap, next);
+    } catch (error) {
+      setKept(kept);
+      warn(errorMessage(error));
+    }
+  }
+
+  useEffect(() => {
     if (!message) {
       return;
     }
-    const timer = window.setTimeout(() => setMessage(null), MESSAGE_MS);
+    const timer = window.setTimeout(() => setMessage(null), message.detail ? ADVICE_MS : MESSAGE_MS);
     return () => window.clearTimeout(timer);
   }, [message]);
 
@@ -149,6 +206,46 @@ export function App() {
     } finally {
       setPending(null);
     }
+  }
+
+  async function recognize(thorough: boolean) {
+    if (!selectedId) {
+      return;
+    }
+    const robotId = selectedId;
+    const { rooms } = roomsOfHome(floor.past, floor.current, layout);
+    setMessage(null);
+    window.setTimeout(() => void refresh(robotId), 300);
+    try {
+      const { end, found, rooms: all } = await recognizeRooms(
+        robotId,
+        rooms.map(({ cells }) => cells.map(([x, y]) => [Math.round(x), Math.round(y)])),
+        thorough,
+      );
+      if (end !== "stopped") {
+        setMessage(surveyResult(end, found, all, thorough));
+      }
+    } catch (error) {
+      warn(errorMessage(error));
+    } finally {
+      await refresh(robotId);
+    }
+  }
+
+  /** The rooms the robot can be sent to, by the names a person gave them. */
+  function chooseRoom() {
+    const known = dashboard?.rooms ?? [];
+    const { names, numbers } = roomsOfHome(floor.past, floor.current, layout);
+    const linked = known.flatMap((room) => {
+      const at = numbers.findIndex((all) => all.includes(Number(room.id)));
+      return at < 0 ? [] : [{ ...room, name: names[at] ?? room.name }];
+    });
+    void popupMenu(
+      (linked.length > 0 ? linked : known).map((room) => ({
+        text: room.name,
+        action: () => void command("start", room.id),
+      })),
+    );
   }
 
   async function find() {
@@ -206,6 +303,17 @@ export function App() {
     }
   }
 
+  async function exportMap() {
+    if (!selected || !hasMap) {
+      return;
+    }
+    const path = await pickMapPath(robotName(selected));
+    if (path) {
+      const contents = mapFile({ runs, live, mapId, rooms: dashboard?.rooms ?? [], layout });
+      await exportText(path, contents).catch((error) => warn(errorMessage(error)));
+    }
+  }
+
   async function importAll() {
     const path = await pickImportPath();
     if (path) {
@@ -219,8 +327,11 @@ export function App() {
       add: () => setSheet({ kind: "add", target: null }),
       import: () => void importAll(),
       export: () => void exportAll(),
+      exportMap: () => void exportMap(),
       rename: () => setRenamingId(selectedId),
       map: () => dashboard?.keepsMaps && setSheet({ kind: "map" }),
+      rooms: () => hasRooms && setSheet({ kind: "rooms", thorough: false }),
+      "every-room": () => hasNumbers && setSheet({ kind: "rooms", thorough: true }),
       forget: () => selected && void forget(selected),
       sidebar: () => setSidebarHidden((hidden) => !hidden),
       details: () => setDetailsOpen((open) => !open),
@@ -239,7 +350,20 @@ export function App() {
     void popupMenu([
       { text: "Rename…", action: () => setRenamingId(robot.id) },
       ...(dashboards[robot.id]?.keepsMaps
-        ? [{ text: "Build New Map…", action: () => setSheet({ kind: "map" }) }]
+        ? [
+            { text: "Build New Map…", action: () => setSheet({ kind: "map" }) },
+            ...(robot.id === selectedId
+              ? [
+                  ...(hasRooms
+                    ? [{ text: "Recognize Rooms…", action: () => setSheet({ kind: "rooms", thorough: false }) }]
+                    : []),
+                  ...(hasNumbers
+                    ? [{ text: "Map Every Room…", action: () => setSheet({ kind: "rooms", thorough: true }) }]
+                    : []),
+                  { text: "Export Map…", action: () => void exportMap() },
+                ]
+              : []),
+          ]
         : []),
       { text: "Forget…", action: () => void forget(robot) },
     ]);
@@ -271,12 +395,15 @@ export function App() {
             view={view === "map" && !hasMap ? "robot" : view}
             hasMap={hasMap}
             onView={show}
+            layout={layout}
+            onLayout={(next) => void arrange(next)}
             pending={pending}
             message={message}
             finding={finding}
             sidebarHidden={sidebarHidden}
             detailsOpen={detailsOpen}
             onCommand={(name, regionId) => void command(name, regionId)}
+            onChooseRoom={chooseRoom}
             onFind={() => void find()}
             onPair={() => setSheet({ kind: "add", target: selected })}
             onToggleSidebar={() => setSidebarHidden(false)}
@@ -317,6 +444,17 @@ export function App() {
           }}
         />
       ) : null}
+      {sheet?.kind === "rooms" ? (
+        <RecognizeRooms
+          thorough={sheet.thorough}
+          ready={dashboard?.phase === "docked" && survey === null}
+          onClose={() => setSheet(null)}
+          onStart={() => {
+            setSheet(null);
+            void recognize(sheet.thorough);
+          }}
+        />
+      ) : null}
       {sheet?.kind === "map" ? (
         <BuildMap
           ready={dashboard?.availableCommands.includes("train") ?? false}
@@ -329,4 +467,27 @@ export function App() {
       ) : null}
     </div>
   );
+}
+
+/** A search takes long, so its result has to wait until the person looks again. */
+function surveyResult(end: SurveyReport["end"], found: number, all: number, thorough: boolean): Notice {
+  if (end === "refused") {
+    return {
+      level: "warning",
+      title: "The robot refused its rooms",
+      detail: "It did not accept the saved map. The log shows every try.",
+    };
+  }
+  if (end === "needsHelp") {
+    return {
+      level: "warning",
+      title: "The robot needs help",
+      detail: "Put it on its base and start again. It goes on where it ended.",
+    };
+  }
+  return {
+    level: "info",
+    title: `${found} of ${all} rooms ${thorough ? "mapped" : "recognized"}`,
+    detail: found < all ? "Start again to look for the others." : null,
+  };
 }

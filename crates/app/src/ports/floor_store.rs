@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use open_robot_domain::{RobotId, Run};
+use open_robot_domain::{Layout, RobotId, Run};
 
 use crate::AppError;
 use crate::ports::RoomTarget;
@@ -13,5 +13,14 @@ pub trait FloorStorePort: Send + Sync {
     async fn runs(&self, robot_id: &RobotId) -> Result<Vec<Run>, AppError>;
     async fn save_rooms(&self, robot_id: &RobotId, rooms: &[RoomTarget]) -> Result<(), AppError>;
     async fn rooms(&self, robot_id: &RobotId) -> Result<Vec<RoomTarget>, AppError>;
+    /// Replaces what was kept for this map. A robot that names no map has one without a name.
+    async fn save_layout(
+        &self,
+        robot_id: &RobotId,
+        map_id: Option<&str>,
+        layout: &Layout,
+    ) -> Result<(), AppError>;
+    /// Empty when nothing was kept.
+    async fn layout(&self, robot_id: &RobotId, map_id: Option<&str>) -> Result<Layout, AppError>;
     async fn forget(&self, robot_id: &RobotId) -> Result<(), AppError>;
 }

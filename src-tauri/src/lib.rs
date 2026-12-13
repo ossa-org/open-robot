@@ -10,7 +10,7 @@ use open_robot_app::{AppServices, FloorRecorder, ListPairedRobots, ListPairedRob
 use open_robot_domain::RobotId;
 use serde::Serialize;
 use state::AppState;
-use tauri::{AppHandle, Emitter, Manager, RunEvent};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
@@ -35,6 +35,12 @@ pub fn run() {
                 menu::forward(app, id);
             }
         })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                tray::hide_window(window);
+            }
+        })
         .setup(|app| {
             let handle = app.handle().clone();
             let state = tauri::async_runtime::block_on(AppState::bootstrap(&handle))
@@ -54,23 +60,29 @@ pub fn run() {
             api::forget_robot,
             api::connect_robot,
             api::control_robot,
+            api::recognize_rooms,
             api::change_setting,
             api::get_dashboard,
             api::get_runs,
+            api::get_layout,
+            api::save_layout,
             api::get_diagnostics,
             api::get_traffic,
-            api::export_traffic,
+            api::export_text,
             api::export_robots,
             api::import_robots,
             api::report_problem,
         ])
         .build(tauri::generate_context!())
         .expect("error while building Open Robot")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
+        .run(|app, event| match event {
+            RunEvent::Exit => {
                 let services = app.state::<AppState>().services.clone();
                 tauri::async_runtime::block_on(release_robots(services));
             }
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen { .. } => tray::open_window(app),
+            _ => {}
         });
 }
 

@@ -1,15 +1,18 @@
-use open_robot_domain::{FloorPoint, MissionPhase, RobotCommand, RobotId, Run, RunKind};
+use open_robot_domain::{
+    FloorPoint, Layout, MissionPhase, RobotCommand, RobotId, RoomCells, RoomName, Run, RunKind,
+};
 
 use crate::commands::{
-    ChangeSetting, ChangeSettingCommand, ControlRobot, ControlRobotCommand, ForgetRobot,
-    ForgetRobotCommand, ImportRobots, ImportRobotsCommand, PairRobot, PairRobotCommand,
-    RenameRobot, RenameRobotCommand,
+    ArrangeRooms, ArrangeRoomsCommand, ChangeSetting, ChangeSettingCommand, ControlRobot,
+    ControlRobotCommand, ForgetRobot, ForgetRobotCommand, ImportRobots, ImportRobotsCommand,
+    PairRobot, PairRobotCommand, RecognizeRooms, RecognizeRoomsCommand, RenameRobot,
+    RenameRobotCommand, SurveyEnd, SurveyReport,
 };
 use crate::dto::DashboardView;
 use crate::ports::{LinkState, RoomTarget};
 use crate::queries::{
     DiscoverRobots, DiscoverRobotsQuery, ExportRobots, ExportRobotsQuery, GetDashboard,
-    GetDashboardQuery, ListPairedRobots, ListPairedRobotsQuery,
+    GetDashboardQuery, GetLayout, GetLayoutQuery, ListPairedRobots, ListPairedRobotsQuery,
 };
 use crate::recorder::FloorRecorder;
 use crate::testing::{FakeBundle, sample_discovered_robot, sample_password};
@@ -133,6 +136,7 @@ fn run(mission_id: &str, points: i32) -> Run {
         kind: RunKind::Clean,
         map_id: Some("home".to_owned()),
         started_at: 1,
+        room: None,
         segments: vec![
             (0..points)
                 .map(|index| FloorPoint {
@@ -206,6 +210,230 @@ async fn a_started_robot_shows_as_cleaning_and_can_pause() {
     let view = dashboard(&bundle).await;
     assert_eq!(view.phase, "cleaning");
     assert!(view.available_commands.contains(&RobotCommand::Pause));
+}
+
+fn square(left: i32) -> RoomCells {
+    (0..900)
+        .map(|at| FloorPoint {
+            x_mm: left + at % 30 * 100,
+            y_mm: at / 30 * 100,
+        })
+        .collect()
+}
+
+/// Straight from the base through the first room, then lane after lane in the given one.
+fn walk_to(left: i32) -> Vec<FloorPoint> {
+    let way = (0..=left / 200).map(|step| FloorPoint {
+        x_mm: step * 200,
+        y_mm: 1_500,
+    });
+    let lanes = (0..150).map(|step| {
+        let (lane, along) = (step / 13, step % 13);
+        let across = if lane % 2 == 0 { along } else { 12 - along };
+        FloorPoint {
+            x_mm: left + 200 + across * 200,
+            y_mm: 200 + lane * 200,
+        }
+    });
+    way.chain(lanes).collect()
+}
+
+async fn recognize(bundle: &FakeBundle, walks: &[(&str, i32)]) -> SurveyReport {
+    send_to_rooms(bundle, walks, false).await
+}
+
+async fn send_to_rooms(bundle: &FakeBundle, walks: &[(&str, i32)], thorough: bool) -> SurveyReport {
+    if let Some(snapshot) = bundle.gateway.snapshots.lock().await.get_mut(ROBOT) {
+        snapshot.map_id = Some("home".to_owned());
+    }
+    *bundle.gateway.walks.lock().await = walks
+        .iter()
+        .map(|(number, left)| ((*number).to_owned(), walk_to(*left)))
+        .collect();
+    RecognizeRooms::new(bundle.services.clone())
+        .execute(RecognizeRoomsCommand {
+            robot_id: ROBOT.to_owned(),
+            rooms: vec![square(0), square(3_000), square(6_000)],
+            thorough,
+        })
+        .await
+        .expect("survey")
+}
+
+async fn numbers(bundle: &FakeBundle) -> Vec<(u16, i32)> {
+    let id = RobotId::parse(ROBOT).expect("id");
+    let layout = bundle.services.floors.layout(&id, Some("home")).await;
+    let numbers = layout.expect("layout").numbers;
+    numbers
+        .iter()
+        .map(|room| (room.number, room.place.x_mm / 3_000))
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn every_room_gets_its_number_and_the_robot_comes_home_each_time() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    let report = recognize(&bundle, &[("1", 6_000), ("3", 0), ("4", 3_000)]).await;
+    assert_eq!((report.end, report.found), (SurveyEnd::Finished, 3));
+    assert_eq!(numbers(&bundle).await, [(1, 2), (3, 0), (4, 1)]);
+    let docks = sent(&bundle).await;
+    let docks = docks.iter().filter(|sent| **sent == RobotCommand::Dock);
+    assert_eq!(docks.count(), 3);
+    assert_eq!(dashboard(&bundle).await.phase, "docked");
+    assert_eq!(dashboard(&bundle).await.survey, None);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_search_ends_after_several_numbers_that_lead_nowhere() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    let report = recognize(&bundle, &[("2", 3_000)]).await;
+    assert_eq!((report.end, report.found), (SurveyEnd::Finished, 1));
+    assert_eq!(numbers(&bundle).await, [(2, 1)]);
+}
+
+async fn name_rooms(bundle: &FakeBundle, numbers: &[&str]) {
+    if let Some(snapshot) = bundle.gateway.snapshots.lock().await.get_mut(ROBOT) {
+        snapshot.map_versions = vec!["new".to_owned(), "old".to_owned()];
+        snapshot.scheduled_rooms = numbers
+            .iter()
+            .map(|number| RoomTarget {
+                id: (*number).to_owned(),
+                name: format!("Room {number}"),
+                kind: "rid".to_owned(),
+                map_id: "home".to_owned(),
+                map_version: Some("scheduled".to_owned()),
+            })
+            .collect();
+    }
+}
+
+async fn tried(bundle: &FakeBundle) -> Vec<(String, String)> {
+    let sent = bundle.gateway.sent.lock().await;
+    sent.iter()
+        .filter_map(|request| request.room.clone())
+        .map(|room| (room.id, room.map_version.unwrap_or_default()))
+        .collect()
+}
+
+fn tries(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+    expected
+        .iter()
+        .map(|(id, version)| ((*id).to_owned(), (*version).to_owned()))
+        .collect()
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_rooms_of_the_schedule_are_tried_and_no_other_numbers() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    name_rooms(&bundle, &["12", "5", "7"]).await;
+    *bundle.gateway.takes_version.lock().await = Some("new".to_owned());
+    let report = recognize(&bundle, &[("5", 0), ("7", 3_000), ("12", 6_000)]).await;
+    assert_eq!((report.end, report.found), (SurveyEnd::Finished, 3));
+    assert_eq!(
+        tried(&bundle).await,
+        tries(&[
+            ("5", "scheduled"),
+            ("5", "new"),
+            ("7", "new"),
+            ("12", "new")
+        ]),
+        "a version that was taken is kept"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn every_room_the_robot_names_gets_a_number_even_where_the_app_sees_one() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    name_rooms(&bundle, &["5", "7", "9", "11"]).await;
+    let walks = [("5", 0), ("7", 3_000), ("9", 6_000), ("11", 6_000)];
+    let report = recognize(&bundle, &walks).await;
+    assert_eq!(
+        (report.end, report.found, report.rooms),
+        (SurveyEnd::Finished, 4, 4)
+    );
+    assert_eq!(numbers(&bundle).await, [(5, 0), (7, 1), (9, 2), (11, 2)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_number_tried_before_does_not_count_when_the_schedule_names_rooms() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    name_rooms(&bundle, &["5"]).await;
+    if let Some(snapshot) = bundle.gateway.snapshots.lock().await.get_mut(ROBOT) {
+        let mut guessed = snapshot.scheduled_rooms[0].clone();
+        guessed.id = "1".to_owned();
+        snapshot.rooms.push(guessed);
+    }
+    let report = recognize(&bundle, &[("1", 0), ("5", 3_000)]).await;
+    assert_eq!((report.found, report.rooms), (1, 1));
+    assert_eq!(numbers(&bundle).await, [(5, 1)]);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_thorough_search_lets_the_robot_finish_the_least_known_room_first() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    name_rooms(&bundle, &["5", "7"]).await;
+    let id = RobotId::parse(ROBOT).expect("id");
+    let cleaned = Run {
+        room: Some(5),
+        ..run("m1", 40)
+    };
+    bundle
+        .services
+        .floors
+        .save_run(&id, &cleaned)
+        .await
+        .expect("save");
+    let walks = [("5", 0), ("7", 3_000)];
+    let report = send_to_rooms(&bundle, &walks, true).await;
+    assert_eq!(
+        (report.end, report.found, report.rooms),
+        (SurveyEnd::Finished, 2, 2)
+    );
+    let order: Vec<_> = tried(&bundle).await.into_iter().map(|(id, _)| id).collect();
+    assert_eq!(order, ["7", "5"]);
+    let docks = sent(&bundle).await;
+    assert!(
+        !docks.contains(&RobotCommand::Dock),
+        "it goes home by itself"
+    );
+    assert_eq!(numbers(&bundle).await, [(7, 1), (5, 0)]);
+    send_to_rooms(&bundle, &walks, true).await;
+    assert_eq!(numbers(&bundle).await.len(), 2, "no number is kept twice");
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_robot_that_refuses_its_own_rooms_is_left_alone() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    name_rooms(&bundle, &["5", "7", "9", "12"]).await;
+    *bundle.gateway.refuses_rooms.lock().await = true;
+    let report = recognize(&bundle, &[("5", 0)]).await;
+    assert_eq!((report.end, report.found), (SurveyEnd::Refused, 0));
+    assert_eq!(tried(&bundle).await.len(), 6);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_command_by_hand_ends_the_search_and_a_later_one_goes_on() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    let walks = [("1", 0), ("2", 3_000), ("3", 6_000)];
+    let surveys = bundle.services.surveys.clone();
+    let stopping = async {
+        while numbers(&bundle).await.is_empty() {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+        surveys.stop(ROBOT);
+    };
+    let (report, ()) = tokio::join!(recognize(&bundle, &walks), stopping);
+    assert_eq!((report.end, report.found), (SurveyEnd::Stopped, 1));
+    if let Some(snapshot) = bundle.gateway.snapshots.lock().await.get_mut(ROBOT)
+        && let Some(status) = snapshot.status.as_mut()
+    {
+        status.phase = MissionPhase::Docked;
+    }
+    bundle.gateway.sent.lock().await.clear();
+    let report = recognize(&bundle, &walks).await;
+    assert_eq!((report.end, report.found), (SurveyEnd::Finished, 3));
+    let first = bundle.gateway.sent.lock().await[0].room.clone();
+    assert_eq!(first.expect("room").id, "2");
 }
 
 #[tokio::test]
@@ -421,6 +649,38 @@ async fn export_and_import_preserve_multi_robot_backup() {
             .len(),
         2
     );
+}
+
+#[tokio::test]
+async fn rooms_a_person_named_belong_to_one_map() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    let layout = Layout {
+        names: vec![RoomName {
+            place: FloorPoint { x_mm: 5, y_mm: 6 },
+            name: " Kitchen ".to_owned(),
+        }],
+        ..Layout::default()
+    };
+    ArrangeRooms::new(bundle.services.clone())
+        .execute(ArrangeRoomsCommand {
+            robot_id: ROBOT.to_owned(),
+            map_id: Some("home".to_owned()),
+            layout,
+        })
+        .await
+        .expect("arrange");
+    let names = async |map_id: &str| {
+        GetLayout::new(bundle.services.clone())
+            .execute(GetLayoutQuery {
+                robot_id: ROBOT.to_owned(),
+                map_id: Some(map_id.to_owned()),
+            })
+            .await
+            .expect("layout")
+            .names
+    };
+    assert_eq!(names("home").await[0].name, "Kitchen");
+    assert!(names("attic").await.is_empty());
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 import { Plus } from "lucide-react";
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { mood, robotName, statusText, tone } from "./model";
+import { RenameField } from "./RenameField";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { Dashboard, PairedRobot } from "./types";
 
@@ -63,6 +64,7 @@ export function Sidebar(props: SidebarProps) {
             <div key={robot.id} className="sidebar-row" aria-current="true">
               <RobotPicture sku={dashboard?.modelSku ?? robot.model} mood={mood(dashboard)} size={40} />
               <RenameField
+                label="Robot name"
                 name={robotName(robot)}
                 onDone={(name) => props.onRename(robot.id, name)}
               />
@@ -112,30 +114,5 @@ export function Sidebar(props: SidebarProps) {
         onKeyDown={onKeyDown}
       />
     </aside>
-  );
-}
-
-function RenameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
-  const [draft, setDraft] = useState(name);
-  const accept = () => onDone(draft.trim() && draft.trim() !== name ? draft.trim() : null);
-
-  return (
-    <input
-      className="rename"
-      value={draft}
-      autoFocus
-      maxLength={64}
-      aria-label="Robot name"
-      onFocus={(event) => event.currentTarget.select()}
-      onChange={(event) => setDraft(event.target.value)}
-      onBlur={accept}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          accept();
-        } else if (event.key === "Escape") {
-          onDone(null);
-        }
-      }}
-    />
   );
 }

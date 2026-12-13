@@ -27,7 +27,8 @@ impl GetFloor {
     }
 }
 
-/// Rooms on the robot's current map, seen now or remembered from an earlier clean.
+/// Rooms on the robot's current map, seen now, remembered from an earlier clean, or named by the
+/// robot's schedule.
 ///
 /// The robot only lists the rooms of its last command, so the next command erases them.
 pub(crate) async fn known_rooms(
@@ -39,7 +40,11 @@ pub(crate) async fn known_rooms(
         return Ok(Vec::new());
     };
     let mut rooms = snapshot.rooms.clone();
-    for room in services.floors.rooms(robot_id).await? {
+    let remembered = services.floors.rooms(robot_id).await?;
+    for room in remembered
+        .into_iter()
+        .chain(snapshot.scheduled_rooms.clone())
+    {
         if !rooms
             .iter()
             .any(|known| known.id == room.id && known.map_id == room.map_id)

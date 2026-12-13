@@ -24,6 +24,14 @@ const CLEAR_OF_BASE_MM = 600;
 const CORRIDOR_MM = 1_000;
 const CORRIDOR_PASSES = 3;
 const CORRIDOR_CELLS = 4;
+const DOOR_CELLS = 28;
+const DOOR_POST_CELLS = 10;
+const WITH_DOOR_MM = 1_800;
+const OTHER_SIDE_CELLS = 25;
+const THIN_CELLS = 8;
+const POST_MM = 350;
+const SLIT_CELLS = 3;
+const SAME_LINE_CELLS = 3;
 
 type Plan = {
   width: number;
@@ -34,9 +42,13 @@ type Plan = {
   /** How many separate drives went along here, level and upright. */
   lanes: { level: Uint8Array; upright: Uint8Array };
   inside: Uint8Array;
+  stood: Wall[];
 };
 
-type Wall = { level: boolean; line: number; start: number; end: number; score: number; isLoose: boolean };
+/** From a cell up to, but not including, another. */
+type Span = [number, number];
+
+type Wall = { level: boolean; line: number; start: number; end: number; score: number; isLoose: boolean; doors?: Span[] };
 
 /**
  * Guesses the inner walls from how the robot drove, in a frame where walls are level or upright.
@@ -44,7 +56,7 @@ type Wall = { level: boolean; line: number; start: number; end: number; score: n
  * holds on to another wall, or lines a corridor the robot had to take again and again: what the robot could drive around is furniture. Where the robot
  * went through, the wall has a door. Walls meet, so one that ends in the open looks for another. A drive along a wall that is already known proves no other. A corner that points into the home is where walls go on.
  */
-export function estimatePartitions(paths: Point[][], outlines: Point[][]): Partition[] {
+export function estimatePartitions(paths: Point[][], outlines: Point[][], base: Point = [0, 0]): Partition[] {
   const spots = outlines.flat();
   if (spots.length === 0) {
     return [];
@@ -61,12 +73,13 @@ export function estimatePartitions(paths: Point[][], outlines: Point[][]): Parti
     ways: empty(),
     lanes: { level: empty(), upright: empty() },
     inside: empty(),
+    stood: [],
   };
   const placed = (line: Point[]) => line.map(([x, y]): Point => [(x - left) / CELL_MM, (y - low) / CELL_MM]);
   const loops = outlines.map(placed);
   loops.forEach((loop) => fill(plan, loop));
   paths.map(placed).forEach((path) => drive(plan, path));
-  clearBase(plan, placed([[0, 0]])[0]);
+  clearBase(plan, placed([base])[0]);
   const corners = loops.flatMap(innerCorners);
 
   const alone = standWalls(plan, corners, []).filter(({ isLoose }) => isLoose);
@@ -80,23 +93,27 @@ export function estimatePartitions(paths: Point[][], outlines: Point[][]): Parti
 }
 
 /**
- * Puts up the most certain wall first, then looks again. The walls in `given` already stand. They
+ * Puts up the most certain wall first, then looks again. A wall with a door in it is less certain
+ * than one without, so it comes last. The walls in `given` already stand. They
  * have a free end, and a wall that closes it wins over the same wall on the other side of a drive.
  */
 function standWalls(empty: Plan, corners: Point[], given: Wall[]): Wall[] {
-  const plan = { ...empty, inside: empty.inside.slice() };
   const walls = [...given];
+  const plan = { ...empty, inside: empty.inside.slice(), stood: walls };
   given.forEach((wall) => block(plan, wall));
   while (walls.length < MOST_WALLS) {
-    const wall = [true, false]
-      .flatMap((level) => candidates(plan, corners, given, level))
-      .filter((found) => walls.every((other) => !isNear(found, other)) && !isBesideWall(plan, found))
-      .reduce<Wall | null>((best, found) => (best && best.score >= found.score ? best : found), null);
+    const best = (found: Wall[]) =>
+      found
+        .filter((wall) => walls.every((other) => !isNear(wall, other)) && !isBesideWall(plan, wall))
+        .reduce<Wall | null>((first, wall) => (first && first.score >= wall.score ? first : wall), null);
+    const found = [true, false].map((level) => candidates(plan, corners, given, level));
+    const wall = best(found.flatMap(({ whole }) => whole)) ?? best(found.flatMap(({ withDoor }) => withDoor));
     if (!wall) {
       break;
     }
-    walls.push(wall);
-    block(plan, wall);
+    const parts = splitAtDoors(wall);
+    walls.push(...parts);
+    parts.forEach((part) => block(plan, part));
   }
   return walls;
 }
@@ -158,7 +175,7 @@ function fill({ width, height, inside }: Plan, loop: Point[]) {
   }
 }
 
-/** Nothing stands right beside the base, or the robot could not reach it. The base is the origin. */
+/** Nothing stands right beside the base, or the robot could not reach it. */
 function clearBase({ width, height, driven }: Plan, [x, y]: Point) {
   const reach = CLEAR_OF_BASE_MM / CELL_MM;
   for (let row = Math.max(0, Math.floor(y - reach)); row <= Math.min(height - 1, y + reach); row += 1) {
@@ -212,11 +229,13 @@ function innerCorners(loop: Point[]): Point[] {
 }
 
 /** Every straight stretch nobody drove over that looks like a wall. */
-function candidates(plan: Plan, corners: Point[], free: Wall[], level: boolean): Wall[] {
+function candidates(plan: Plan, corners: Point[], free: Wall[], level: boolean): { whole: Wall[]; withDoor: Wall[] } {
   const { width, height, driven, inside } = plan;
   const [lines, length] = level ? [height, width] : [width, height];
-  const found: Wall[] = [];
+  const whole: Wall[] = [];
+  const withDoor: Wall[] = [];
   for (let line = 1; line < lines - 1; line += 1) {
+    const stretches: Span[] = [];
     let start = -1;
     for (let at = 0; at <= length; at += 1) {
       const cell = cellOf(plan, level, line, at);
@@ -226,13 +245,88 @@ function candidates(plan: Plan, corners: Point[], free: Wall[], level: boolean):
       } else if (!open && start >= 0) {
         const wall = judge(plan, corners, free, level, line, start, at);
         if (wall) {
-          found.push(wall);
+          whole.push(wall);
         }
+        stretches.push([start, at]);
         start = -1;
       }
     }
+    withDoor.push(...judgeWithDoors(plan, level, line, stretches));
   }
-  return found;
+  return { whole, withDoor };
+}
+
+/**
+ * A door does not end a wall. Stretches with no more than a door between them are judged as one,
+ * where each alone would be too short to tell. The robot has to have followed one side nearly all
+ * the way, and to have been on the other side too, or it is furniture in the corner of a room.
+ */
+function judgeWithDoors(plan: Plan, level: boolean, line: number, stretches: Span[]): Wall[] {
+  const [lines, length] = level ? [plan.height, plan.width] : [plan.width, plan.height];
+  const isInside = (beside: number, at: number) =>
+    beside >= 0 && beside < lines && plan.inside[cellOf(plan, level, beside, at)] === 1;
+  const isOutside = (at: number) => at < 0 || at >= length || !isInside(line, at);
+  const lookFor = (at: number, side: number, reach: number, grid: Uint8Array, bits: number) => {
+    for (let off = 1; off <= reach && isInside(line + off * side, at); off += 1) {
+      if (grid[cellOf(plan, level, line + off * side, at)] & bits) {
+        return off;
+      }
+    }
+    return 0;
+  };
+  const rows: Span[][] = [];
+  for (const stretch of stretches) {
+    const row = rows.at(-1);
+    const before = row?.at(-1);
+    const isPost = stretch[1] - stretch[0] >= DOOR_POST_CELLS;
+    if (!isPost) {
+      continue;
+    }
+    const isDoor = before && stretch[0] - before[1] <= DOOR_CELLS && isInside(line, before[1]);
+    if (row && isDoor) {
+      row.push(stretch);
+    } else {
+      rows.push([stretch]);
+    }
+  }
+  return rows.filter((row) => row.length > 1).flatMap((row) => {
+    const cells = row.flatMap(([from, to]) => Array.from({ length: to - from }, (_, at) => from + at));
+    const [first, last] = [cells[0], cells[cells.length - 1]];
+    return [-1, 1].flatMap((side): Wall[] => {
+      const offs = cells.map((at) => lookFor(at, side, FLANK_CELLS, plan.ways, level ? 1 : 2));
+      const followed = cells.filter((_, at) => offs[at] > 0);
+      if (followed.length === 0) {
+        return [];
+      }
+      const [from, to] = [followed[0], followed[followed.length - 1]];
+      const holdsStart = isOutside(first - 1) && from - first < HOLD_CELLS;
+      const holdsEnd = isOutside(last + 1) && last - to < HOLD_CELLS;
+      const [start, end] = [holdsStart ? first : from, (holdsEnd ? last : to) + 1];
+      const kept = cells.filter((at) => at >= start && at < end);
+      const beyond = kept.filter((at) => lookFor(at, -side, OTHER_SIDE_CELLS, plan.driven, 1) > 0).length;
+      const isProof =
+        (holdsStart || holdsEnd) &&
+        kept.length * CELL_MM >= WITH_DOOR_MM &&
+        followed.length >= kept.length * 0.8 &&
+        beyond >= kept.length * 0.6;
+      const doors = row
+        .slice(1)
+        .map(([opens], at): Span => [row[at][1], opens])
+        .filter(([opens, closes]) => opens > start && closes < end);
+      if (!isProof || doors.length === 0) {
+        return [];
+      }
+      const wide = offs.reduce((sum, off) => sum + off, 0) / followed.length;
+      const score = followed.length + beyond - wide * CLOSE_WEIGHT;
+      return [{ level, line, start, end, score, isLoose: false, doors }];
+    });
+  });
+}
+
+function splitAtDoors({ doors = [], ...wall }: Wall): Wall[] {
+  const starts = [wall.start, ...doors.map(([, to]) => to)];
+  const ends = [...doors.map(([from]) => from), wall.end];
+  return starts.map((start, at) => ({ ...wall, start, end: ends[at] }));
 }
 
 function judge(
@@ -286,9 +380,16 @@ function judge(
     return Math.abs(down - line) < CORNER_CELLS && Math.min(Math.abs(over - start), Math.abs(over - end)) < CORNER_CELLS;
   });
   const gap = both.reduce((sum, [a, b]) => sum + a + b, 0) / Math.max(1, both.length);
+  if (both.length >= kept.length * 0.5 && gap < SLIT_CELLS) {
+    return null;
+  }
   const isBetween = both.length >= kept.length * 0.5 && long >= (gap > WALL_CELLS ? WIDE_GAP_MM : BOTH_SIDES_MM);
   const isFollowedFar = one >= kept.length * 0.6 && long >= ONE_SIDE_MM;
   const goesOn = atCorner && one >= kept.length * 0.5 && long >= AT_CORNER_MM;
+  const isThin = both.length >= kept.length * 0.7 && gap <= THIN_CELLS && long >= POST_MM;
+  if (isLoose && isThin && isBesideDoor(plan, level, line, start + first, start + last)) {
+    return { level, line, start: start + first, end: start + last, score: one + both.length - gap, isLoose: false };
+  }
   if (isLoose) {
     const busy = kept.filter((_, index) => isCorridor(plan, level, line, start + first + index)).length;
     if (long < CORRIDOR_MM || busy < kept.length * 0.7 || isIsland(plan, cellOf(plan, level, line, start))) {
@@ -305,6 +406,14 @@ function judge(
   const wide = kept.reduce((sum, [a, b]) => sum + Math.max(a, b), 0) / kept.length;
   const score = one + both.length * 2 + (atCorner ? 12 : 0) + (isCorner ? kept.length * 2 : 0) - tilt - wide * CLOSE_WEIGHT;
   return { level, line, start: start + first, end: start + last, score, isLoose };
+}
+
+/** Whether a wall that stands goes on here, behind a door. */
+function isBesideDoor({ stood }: Plan, level: boolean, line: number, start: number, end: number): boolean {
+  return stood.some((wall) => {
+    const apart = Math.max(start - wall.end, wall.start - end);
+    return wall.level === level && Math.abs(wall.line - line) <= SAME_LINE_CELLS && apart >= 0 && apart <= DOOR_CELLS;
+  });
 }
 
 /** The robot went along right beside this place again and again. */
