@@ -12,13 +12,7 @@
         height: 900px;
         margin: 0;
         overflow: hidden;
-        background: linear-gradient(light-dark(#f4f4f3, #3a3c3d), light-dark(#e3e4e4, #131415));
-      }
-      svg {
-        position: absolute;
-        inset: 0;
-        --lit: light-dark(#ffffff, #5d6062);
-        --dim: light-dark(#c9cccd, #1b1c1e);
+        background: url("./backdrop.jpg") left 60% / 1820px auto light-dark(#d5d7d8, #232526);
       }
       .window {
         position: relative;
@@ -64,20 +58,6 @@
     </style>
   </head>
   <body>
-    <svg viewBox="0 0 1440 900" aria-hidden="true">
-      <defs>
-        <linearGradient id="fold" x1="0" y1="0" x2="0.35" y2="1">
-          <stop offset="0" stop-color="var(--lit)" />
-          <stop offset="0.45" stop-color="var(--dim)" stop-opacity="0.75" />
-          <stop offset="1" stop-color="var(--dim)" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <g fill="url(#fold)">
-        <path opacity="0.45" d="M0 250C260 60 520 40 800 190S1240 330 1440 120V900H0Z" />
-        <path opacity="0.5" d="M0 470C240 330 470 300 760 440S1230 560 1440 330V900H0Z" />
-        <path opacity="0.6" d="M0 700C300 560 560 600 820 700S1260 760 1440 590V900H0Z" />
-      </g>
-    </svg>
     <div class="window">
       <iframe title="Open Robot" width="1080" height="720"></iframe>
       <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>

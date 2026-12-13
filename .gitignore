@@ -110,3 +110,6 @@ agent-tools/
 # Package manager lock fallbacks kept intentionally:
 # Cargo.lock is tracked for the application workspace.
 # pnpm-lock.yaml / package-lock.json should be committed once the frontend exists.
+
+# A wallpaper for the pictures in docs/images, not ours to share
+workbench/backdrop.jpg

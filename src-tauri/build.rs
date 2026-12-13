@@ -1,6 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// The name Windows starts pnpm by is that of a script, and it has to be given in full.
+const PNPM: &str = if cfg!(windows) { "pnpm.cmd" } else { "pnpm" };
+
 fn main() {
     let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let root = manifest_dir
@@ -32,7 +35,7 @@ fn ensure_frontend_dependencies(root: &Path) {
         return;
     }
 
-    let status = Command::new("pnpm")
+    let status = Command::new(PNPM)
         .arg("install")
         .current_dir(root)
         .status()
@@ -49,7 +52,7 @@ fn ensure_frontend_dependencies(root: &Path) {
 }
 
 fn build_frontend(root: &Path) {
-    let status = Command::new("pnpm")
+    let status = Command::new(PNPM)
         .arg("build")
         .current_dir(root)
         .status()

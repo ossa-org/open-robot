@@ -6,11 +6,11 @@
 
 Your Roomba, from your desktop. No account, no cloud.
 
-[Why](#why) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Contributing](#contributing)
+[Why](#why) · [What it does](#what-it-does) · [Supported robots](#supported-robots) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Contributing](#contributing)
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.png">
-  <img src="docs/images/map-light.png" alt="The map: a model of a home with estimated walls, a heatmap of one cleaning run, and the robot on its base">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.jpg">
+  <img src="docs/images/map-light.jpg" alt="The map: a model of a home with estimated walls, a heatmap of one cleaning run, and the robot on its base">
 </picture>
 
 </div>
@@ -32,8 +32,8 @@ The walls are an estimate. They are worked out from the drives, because the robo
 ### Follow a run as it happens
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cleaning-dark.png">
-  <img src="docs/images/cleaning-light.png" alt="A cleaning run in progress, drawn behind the robot on the map">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cleaning-dark.jpg">
+  <img src="docs/images/cleaning-light.jpg" alt="A cleaning run in progress, drawn behind the robot on the map">
 </picture>
 
 Start, pause, stop, or send it home. The path grows behind the robot as it goes.
@@ -41,8 +41,8 @@ Start, pause, stop, or send it home. The path grows behind the robot as it goes.
 ### Map a new home
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mapping-dark.png">
-  <img src="docs/images/mapping-light.png" alt="A mapping run: the robot follows the walls and the rooms take shape">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mapping-dark.jpg">
+  <img src="docs/images/mapping-light.jpg" alt="A mapping run: the robot follows the walls and the rooms take shape">
 </picture>
 
 Send the robot on a mapping run and watch the rooms take shape. It drives without cleaning.
@@ -50,8 +50,8 @@ Send the robot on a mapping run and watch the rooms take shape. It drives withou
 ### Know what is wrong
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/help-dark.png">
-  <img src="docs/images/help-light.png" alt="A notice that the robot cannot tell where it is, with what to do about it">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/help-dark.jpg">
+  <img src="docs/images/help-light.jpg" alt="A notice that the robot cannot tell where it is, with what to do about it">
 </picture>
 
 When the robot is stuck, lost or unreachable, the app says so in plain words, with the thing to try first.
@@ -59,8 +59,8 @@ When the robot is stuck, lost or unreachable, the app says so in plain words, wi
 ### Look under the hood
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/log-dark.png">
-  <img src="docs/images/log-light.png" alt="The log of messages between the app and the robot">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/log-dark.jpg">
+  <img src="docs/images/log-light.jpg" alt="The log of messages between the app and the robot">
 </picture>
 
 Every message to and from the robot is in the log, in words and as it was sent. Filter it, copy it, or export it for a bug report.
@@ -83,13 +83,24 @@ flowchart LR
 
 Rust does the talking and the storing. The interface is React and three.js in a [Tauri](https://tauri.app) window. [ARCHITECTURE.md](ARCHITECTURE.md) has the details, [local maps](docs/decisions/local-maps.md) says why the map is drawn this way, and the [research](docs/research/local-map/README.md) lists what these robots do and do not share.
 
-## Robots
+## Supported robots
 
-Open Robot works with Roomba and Braava robots that accept a local connection. It reads abilities from what a robot reports, not from a list of models, so a robot without a position works without a map.
+| Robots | Control | Map |
+| --- | --- | --- |
+| Roomba i7 | **Tried with this app** | Yes |
+| Roomba i3, i7+, i8, s9, j7, j8, Combo j9 | Expected | Expected, except on the i3 |
+| Roomba 960, 980, 985 | Expected | Expected |
+| Roomba 600 and 800 series with Wi‑Fi, such as 675, 690, 694, 890 | Expected | No |
+| Roomba e5, e6, Vac Essential, Combo Essential | Expected | No |
+| Braava jet m6 | Expected | Not certain |
+| Roomba 105, 405, 505, Max 705 and other robots that only speak Matter or the iRobot cloud | No | No |
+| Any robot without Wi‑Fi | No | No |
 
-It was built and tried on a Roomba i7. [Tell us about yours](https://github.com/ossa-org/open-robot/issues/new/choose), whether it works or not.
+**Expected** means that other projects control these robots over the same local connection, and nobody has tried them with Open Robot yet. The sources are [dorita980](https://github.com/koalazak/dorita980), [Home Assistant](https://www.home-assistant.io/integrations/roomba/) and [Roomba+](https://github.com/johnnyh1975/ha_roomba_plus). [Tell us about yours](https://github.com/ossa-org/open-robot/issues/new/choose), whether it works or not, and the table gets better.
 
-Robots from 2025 and later that only speak Matter or the iRobot cloud are not supported.
+- Some robots, such as the j7, may refuse to hand over their password on the base. Open Robot cannot pair with those.
+- A map needs a robot that says where it is. An i3 stayed silent when [others asked it](docs/research/local-map/README.md#the-robot-answers-with-a-point), and a Braava jet m6 answered without a position.
+- The app reads abilities from what a robot reports, not from this list, so a model that is missing here may still work.
 
 ## Getting started
 
@@ -161,4 +172,4 @@ The robot protocol was learned from [dorita980](https://github.com/koalazak/dori
 
 ### Trademarks
 
-Open Robot is an independent project. It is not made, endorsed or supported by iRobot. iRobot, Roomba and Braava are trademarks of iRobot Corporation and are used here only to say which robots the app works with. The licences above do not cover them.
+Open Robot is an independent project. It is not made, endorsed or supported by iRobot. iRobot, Roomba and Braava are trademarks of iRobot Corporation and are used here only to say which robots the app works with. The wallpaper behind the window in the pictures is from macOS and belongs to Apple. The licences above do not cover any of them.
