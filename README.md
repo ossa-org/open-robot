@@ -74,17 +74,14 @@ There is more: several robots side by side, a 3D view of each, its settings, roo
 
 ## How it works
 
-```mermaid
-flowchart LR
-  robot["Robot"] <-->|"MQTT over TLS, on your network"| app["Open Robot"]
-  app --> db[("This computer: passwords, runs, log")]
-  app --> map["Map, walls, heatmap"]
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
+  <img src="docs/images/how-light.svg" alt="The robot and Open Robot talk directly inside your home network. Commands go to the robot, its state and position come back. Passwords, runs and the log stay on the computer.">
+</picture>
 
-1. **Find.** The app asks the local network which robots are there.
-2. **Pair.** Holding HOME on the robot makes it hand over its own password, once. The password stays on this computer.
-3. **Talk.** One encrypted connection carries commands to the robot and its state back.
-4. **Draw.** The app asks for the position while the robot moves. The points become a run, and the runs become a map.
+| 1. Find | 2. Pair | 3. Talk | 4. Draw |
+| :---: | :---: | :---: | :---: |
+| The app asks your network which robots are there | You hold HOME, and the robot hands over its password | Commands go out, and the robot reports its state | Its positions become a run, and the runs become a map |
 
 Rust does the talking and the storing. The interface is React and three.js in a [Tauri](https://tauri.app) window. [ARCHITECTURE.md](ARCHITECTURE.md) has the details, [local maps](docs/decisions/local-maps.md) says why the map is drawn this way, and the [research](docs/research/local-map/README.md) lists what these robots do and do not share.
 
@@ -188,6 +185,6 @@ Open Robot is an independent project. It is not made, endorsed or supported by i
 
 Everyone who has changed something here. Reports from robots we do not own count just as much.
 
-<a href="https://github.com/sonquer"><img src="https://github.com/sonquer.png?size=128" width="64" height="64" alt="sonquer" title="sonquer"></a>
-
-The full list is in the [history of the project](https://github.com/ossa-org/open-robot/graphs/contributors).
+<a href="https://github.com/ossa-org/open-robot/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=ossa-org/open-robot" alt="The people who have contributed to Open Robot">
+</a>

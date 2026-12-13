@@ -6,7 +6,7 @@
 | --- | --- |
 | [@sonquer](https://github.com/sonquer) | Everything |
 
-[.github/CODEOWNERS](.github/CODEOWNERS) asks the right person for a review. Whoever merges the first pull request of a person adds their picture to the end of [README.md](README.md#contributors).
+[.github/CODEOWNERS](.github/CODEOWNERS) asks the right person for a review.
 
 ## Roles
 

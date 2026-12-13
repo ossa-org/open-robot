@@ -22,4 +22,6 @@ Without it the backdrop is plain grey.
 | `help` | `scene=lost` |
 | `log` | `scene=cleaning&press=Log` |
 
+The two `how` drawings are SVG files, one for each theme. Change both together.
+
 `press` presses the button with that label. Never use a picture of a real home, network name or robot.
