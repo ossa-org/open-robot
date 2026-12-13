@@ -7,7 +7,7 @@
 Your Roomba, from your desktop. No account, no cloud.
 
 [![CI](https://github.com/ossa-org/open-robot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ossa-org/open-robot/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/ossa-org/open-robot?label=Release&labelColor=333&color=555)](https://github.com/ossa-org/open-robot/releases)
+[![Release](https://github.com/ossa-org/open-robot/actions/workflows/release.yml/badge.svg)](https://github.com/ossa-org/open-robot/releases)
 [![Licence](https://img.shields.io/badge/Licence-MIT%20or%20Apache--2.0-555?labelColor=333)](#license)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-555?labelColor=333)](#getting-started)
 
@@ -188,6 +188,6 @@ Open Robot is an independent project. It is not made, endorsed or supported by i
 
 Everyone who has changed something here. Reports from robots we do not own count just as much.
 
-<a href="https://github.com/ossa-org/open-robot/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=ossa-org/open-robot" alt="The people who have contributed to Open Robot">
-</a>
+<a href="https://github.com/sonquer"><img src="https://github.com/sonquer.png?size=128" width="64" height="64" alt="sonquer" title="sonquer"></a>
+
+The full list is in the [history of the project](https://github.com/ossa-org/open-robot/graphs/contributors).
