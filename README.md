@@ -11,7 +11,7 @@ Your Roomba, from your desktop. No account, no cloud.
 [![Licence](https://img.shields.io/badge/Licence-MIT%20or%20Apache--2.0-555?labelColor=333)](#license)
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-555?labelColor=333)](#getting-started)
 
-[Why](#why) · [What it does](#what-it-does) · [Supported robots](#supported-robots) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Contributing](#contributing)
+[Why](#why) · [How it works](#how-it-works) · [What it does](#what-it-does) · [Supported robots](#supported-robots) · [Getting started](#getting-started) · [Contributing](#contributing)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.jpg">
@@ -25,6 +25,19 @@ Your Roomba, from your desktop. No account, no cloud.
 A Roomba sits a few metres away, on the same Wi‑Fi as your computer. The official app still goes through an account and a server on the internet to reach its full set of features. When Amazon's cloud failed on 20 October 2025, [the app, the login and Smart Maps went with it](https://status.irobot.com/pages/history/6009d1de31d97c052fce18d7), while the robots themselves were fine.
 
 Many of these robots also answer on the local network. Open Robot is a desktop app built on that. It talks to the robot directly, keeps what it learns on your computer, and works when the internet does not.
+
+## How it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
+  <img src="docs/images/how-light.svg" alt="The robot and Open Robot talk directly inside your home network. Commands go to the robot, its state and position come back. Passwords, runs and the log stay on the computer.">
+</picture>
+
+| 1. Find | 2. Pair | 3. Talk | 4. Draw |
+| :---: | :---: | :---: | :---: |
+| The app asks your network which robots are there | You hold HOME, and the robot hands over its password | Commands go out, and the robot reports its state | Its positions become a run, and the runs become a map |
+
+Rust does the talking and the storing. The interface is React and three.js in a [Tauri](https://tauri.app) window. [ARCHITECTURE.md](ARCHITECTURE.md) has the details, [local maps](docs/decisions/local-maps.md) says why the map is drawn this way, and the [research](docs/research/local-map/README.md) lists what these robots do and do not share.
 
 ## What it does
 
@@ -71,19 +84,6 @@ When the robot is stuck, lost or unreachable, the app says so in plain words, wi
 Every message to and from the robot is in the log, in words and as it was sent. Filter it, copy it, or export it for a bug report.
 
 There is more: several robots side by side, a 3D view of each, its settings, rooms it has already learned, a menu bar icon with its state, and a backup file for moving to another computer.
-
-## How it works
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/how-dark.svg">
-  <img src="docs/images/how-light.svg" alt="The robot and Open Robot talk directly inside your home network. Commands go to the robot, its state and position come back. Passwords, runs and the log stay on the computer.">
-</picture>
-
-| 1. Find | 2. Pair | 3. Talk | 4. Draw |
-| :---: | :---: | :---: | :---: |
-| The app asks your network which robots are there | You hold HOME, and the robot hands over its password | Commands go out, and the robot reports its state | Its positions become a run, and the runs become a map |
-
-Rust does the talking and the storing. The interface is React and three.js in a [Tauri](https://tauri.app) window. [ARCHITECTURE.md](ARCHITECTURE.md) has the details, [local maps](docs/decisions/local-maps.md) says why the map is drawn this way, and the [research](docs/research/local-map/README.md) lists what these robots do and do not share.
 
 ## Supported robots
 
