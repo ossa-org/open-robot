@@ -1,0 +1,252 @@
+import {
+  BatteryCharging,
+  BatteryFull,
+  BatteryLow,
+  BatteryMedium,
+  House,
+  Info,
+  LayoutGrid,
+  PanelLeft,
+  Pause,
+  Play,
+  Square,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { FloorMap } from "./FloorMap";
+import { LogView } from "./LogView";
+import { isCharging, isLoading, modelBeside, mood, motion, primaryCommand, robotName, statusText, tone } from "./model";
+import { popupMenu } from "./native";
+import { lookOf } from "./robot/looks";
+import { RobotPicture } from "./robot/RobotPicture";
+import type { View } from "./view";
+import type { Command, Dashboard, Notice, PairedRobot, Run } from "./types";
+
+const PRIMARY = {
+  start: { label: "Clean", icon: <Play size={20} fill="currentColor" strokeWidth={0} /> },
+  resume: { label: "Continue", icon: <Play size={20} fill="currentColor" strokeWidth={0} /> },
+  pause: { label: "Pause", icon: <Pause size={20} fill="currentColor" strokeWidth={0} /> },
+};
+
+const VIEWS: { id: View; label: string }[] = [
+  { id: "map", label: "Map" },
+  { id: "robot", label: "Robot" },
+  { id: "log", label: "Log" },
+];
+
+type RobotViewProps = {
+  robot: PairedRobot;
+  dashboard: Dashboard | undefined;
+  floor: { past: Run[]; current: Run[] };
+  view: View;
+  hasMap: boolean;
+  pending: Command | null;
+  message: Notice | null;
+  finding: boolean;
+  sidebarHidden: boolean;
+  detailsOpen: boolean;
+  onCommand: (command: Command, regionId?: string) => void;
+  onView: (view: View) => void;
+  onFind: () => void;
+  onPair: () => void;
+  onToggleSidebar: () => void;
+  onToggleDetails: () => void;
+};
+
+export function RobotView(props: RobotViewProps) {
+  const { robot, dashboard, pending } = props;
+  const sku = dashboard?.modelSku ?? robot.model;
+  const online = dashboard?.link === "online";
+  const look = mood(dashboard);
+  const model = modelBeside(robot, dashboard);
+  const { floor, view } = props;
+  const notice = props.message ?? (view === "log" ? null : dashboard?.notice) ?? null;
+  const primary = primaryCommand(dashboard);
+  const face = PRIMARY[primary as keyof typeof PRIMARY] ?? PRIMARY.start;
+  const rooms = dashboard?.rooms ?? [];
+  const offers = (command: Command) => dashboard?.availableCommands.includes(command) ?? false;
+  const idle = pending === null;
+  const choosing = rooms.length > 0 && primary === "start";
+  const sides = choosing || offers("stop") || offers("dock");
+
+  return (
+    <section className="robot">
+      <header className="toolbar" data-tauri-drag-region="deep">
+        <div className="toolbar-side">
+          {props.sidebarHidden ? (
+            <button
+              type="button"
+              className="tool tool-after-lights"
+              title="Show sidebar"
+              aria-label="Show sidebar"
+              onClick={props.onToggleSidebar}
+            >
+              <PanelLeft size={17} strokeWidth={1.75} />
+            </button>
+          ) : null}
+          {online && dashboard.batteryPercent !== null ? (
+            <Battery percent={dashboard.batteryPercent} charging={isCharging(dashboard)} />
+          ) : null}
+        </div>
+        <div className="toolbar-title">
+          <h1>
+            {robotName(robot)}
+            {model ? <span className="toolbar-model"> {model}</span> : null}
+          </h1>
+          {props.sidebarHidden ? (
+            <p className="status" data-tone={tone(dashboard)}>
+              {statusText(dashboard)}
+            </p>
+          ) : null}
+        </div>
+        <div className="toolbar-side">
+          <button
+            type="button"
+            className="tool"
+            title="Details"
+            aria-label="Details"
+            aria-pressed={props.detailsOpen}
+            onClick={props.onToggleDetails}
+          >
+            <Info size={17} strokeWidth={1.75} />
+          </button>
+        </div>
+      </header>
+
+      <div className="tabs view-switch" role="group" aria-label="View">
+          {VIEWS.filter(({ id }) => id !== "map" || props.hasMap).map(({ id, label }) => (
+            <button key={id} type="button" aria-pressed={id === view} onClick={() => props.onView(id)}>
+              {label}
+            </button>
+          ))}
+      </div>
+
+      <div className="stage" data-tauri-drag-region>
+        {view === "log" ? (
+          <LogView key={robot.id} robotId={robot.id} />
+        ) : view === "map" ? (
+          <FloorMap
+            past={floor.past}
+            current={floor.current}
+            pose={dashboard?.pose ?? null}
+            docked={dashboard?.phase === "docked"}
+            mood={look}
+            motion={motion(dashboard)}
+            look={lookOf(sku)}
+            empties={dashboard?.supplies.some(({ id }) => id === "bag") ?? false}
+          />
+        ) : (
+          <RobotPicture
+            sku={sku}
+            mood={look}
+            size={380}
+            motion={motion(dashboard)}
+            loading={isLoading(dashboard)}
+            turnable
+          />
+        )}
+      </div>
+
+      {notice ? (
+        <div className="notice" data-level={notice.level} role="status">
+          <strong>{notice.title}</strong>
+          {notice.detail ? <p>{notice.detail}</p> : null}
+        </div>
+      ) : null}
+
+      <div className="dockbar">
+        {dashboard?.link === "rejected" ? (
+          <button type="button" className="push" onClick={props.onPair}>
+            Pair again
+          </button>
+        ) : dashboard?.link === "retrying" ? (
+          <button type="button" className="push" disabled={props.finding} onClick={props.onFind}>
+            {props.finding ? "Looking…" : dashboard.trouble === "refusing" ? "Try again" : "Find robot"}
+          </button>
+        ) : (
+          <div className="controls">
+            {choosing ? (
+              <Control
+                label="Choose a room"
+                enabled={idle}
+                onClick={() =>
+                  void popupMenu(
+                    rooms.map((room) => ({
+                      text: room.name,
+                      action: () => props.onCommand("start", room.id),
+                    })),
+                  )
+                }
+              >
+                <LayoutGrid size={19} strokeWidth={1.75} />
+              </Control>
+            ) : sides ? (
+              <Control
+                label="Stop"
+                enabled={idle && offers("stop")}
+                busy={pending === "stop"}
+                onClick={() => props.onCommand("stop")}
+              >
+                <Square size={16} fill="currentColor" strokeWidth={0} />
+              </Control>
+            ) : null}
+            <Control
+              main
+              label={face.label}
+              enabled={idle && primary !== null}
+              busy={pending !== null && pending in PRIMARY}
+              onClick={() => primary && props.onCommand(primary)}
+            >
+              {face.icon}
+            </Control>
+            {sides ? (
+              <Control
+                label="Send to base"
+                enabled={idle && offers("dock")}
+                busy={pending === "dock"}
+                onClick={() => props.onCommand("dock")}
+              >
+                <House size={19} strokeWidth={1.75} />
+              </Control>
+            ) : null}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+type ControlProps = {
+  label: string;
+  enabled: boolean;
+  busy?: boolean;
+  main?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+};
+
+function Control({ label, enabled, busy = false, main = false, onClick, children }: ControlProps) {
+  return (
+    <button
+      type="button"
+      className={main ? "control control-main" : "control"}
+      title={label}
+      aria-label={label}
+      aria-busy={busy}
+      disabled={!enabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Battery({ percent, charging }: { percent: number; charging: boolean }) {
+  const level = percent <= 20 ? BatteryLow : percent < 80 ? BatteryMedium : BatteryFull;
+  const Icon = charging && percent < 100 ? BatteryCharging : level;
+  return (
+    <span className="battery" data-low={percent <= 20} title={`Battery ${percent}%`}>
+      {percent}%
+      <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
+    </span>
+  );
+}

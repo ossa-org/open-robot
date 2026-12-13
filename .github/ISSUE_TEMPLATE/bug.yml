@@ -1,0 +1,37 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: macOS 15, Windows 11, Ubuntu 24.04
+    validations:
+      required: true
+  - type: input
+    id: robot
+    attributes:
+      label: Robot and software
+      description: From the details panel, Robot tab.
+      placeholder: Roomba i7, lewis 22.52.10
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The rows around the moment, from the Log tab.
+      render: text
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed passwords, the Wi‑Fi name, MAC addresses, serial numbers and the map of my home.
+          required: true

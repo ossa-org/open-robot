@@ -1,0 +1,39 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/domain",
+    "crates/app",
+    "crates/infrastructure",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/ossa-org/open-robot"
+publish = false
+
+[workspace.dependencies]
+open-roomba-domain = { path = "crates/domain" }
+open-roomba-app = { path = "crates/app" }
+open-roomba-infrastructure = { path = "crates/infrastructure" }
+async-trait = "0.1"
+futures = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util", "time", "sync"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+print_stdout = "deny"
+print_stderr = "deny"

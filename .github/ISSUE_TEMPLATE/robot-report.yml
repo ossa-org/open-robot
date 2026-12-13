@@ -1,0 +1,33 @@
+name: Robot report
+description: What works on your model, also when everything does
+body:
+  - type: input
+    id: robot
+    attributes:
+      label: Model and software
+      description: From the details panel, Robot tab.
+      placeholder: Roomba i7, i755840, lewis 22.52.10
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works
+      options:
+        - label: It is found on the network
+        - label: Pairing
+        - label: Start, pause, stop and dock
+        - label: The map follows the robot
+        - label: Changing a setting
+        - label: The drawing looks like the robot
+  - type: textarea
+    id: notes
+    attributes:
+      label: What does not, or looks odd
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Private data
+      options:
+        - label: I removed passwords, the Wi‑Fi name, MAC addresses, serial numbers and the map of my home.
+          required: true

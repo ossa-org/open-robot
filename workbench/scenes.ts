@@ -1,0 +1,306 @@
+import { emit } from "@tauri-apps/api/event";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import type { Command, Dashboard, Message, Run } from "../src/types";
+
+const CONNECTS_AFTER_MS = 6000;
+const KITCHEN = { id: "A", name: "Dusty", model: "i755840", address: "192.168.1.20" };
+const UPSTAIRS = { id: "B", name: "Upstairs", model: "R675020", address: "192.168.1.21" };
+
+/** Parallel lanes over a rectangle, the way a robot covers a room. */
+function lanes(x: number, y: number, width: number, height: number, part = 1): number[] {
+  const points: number[] = [];
+  const count = Math.floor((height / 280) * part);
+  for (let lane = 0; lane <= count; lane += 1) {
+    const ends = lane % 2 === 0 ? [x, x + width] : [x + width, x];
+    const wobble = Math.sin(lane * 2.3) * 60;
+    points.push(ends[0] + wobble, y + lane * 280, ends[1] + wobble, y + lane * 280);
+  }
+  return points;
+}
+
+const past: Run = {
+  id: "old",
+  kind: "clean",
+  mapId: "home",
+  startedAt: 1,
+  segments: [
+    [0, 0, -900, 0, -900, 600],
+    lanes(-4200, 500, 3900, 3200),
+    [-600, 2000, 600, 2000],
+    lanes(600, 900, 2600, 4200),
+    lanes(-3800, 4200, 2400, 2100),
+    [-2600, 3600, -2600, 4300],
+  ],
+};
+
+const live: Run = {
+  id: "now",
+  kind: "clean",
+  mapId: "home",
+  startedAt: 2,
+  segments: [[0, 0, -900, 0, -900, 600, ...lanes(-4200, 500, 3900, 3200, 0.6)]],
+};
+
+/** A robot that maps: along the walls of three rooms, round a table, and partly back again. */
+function perimeter(): number[] {
+  const corners = [
+    [0, 0], [-450, 60], [-450, 2600], [-3800, 2600], [-3800, 6200], [-700, 6200], [-700, 4700], [400, 4650],
+    [400, 7000], [4300, 7000], [4300, 3900], [1500, 3900], [1500, 2500], [3900, 2500], [3900, -500],
+    [900, -500], [900, 1200], [-300, 1300], [-300, 2500], [1400, 2600], [1400, 4400], [2600, 5000],
+    [3100, 5600], [2500, 6100], [2000, 5500], [2600, 5000], [1400, 4500], [1400, 2600], [-300, 2600],
+    [-300, 1300], [900, 1200],
+  ];
+  const points: number[] = [];
+  corners.slice(1).forEach(([x, y], at) => {
+    const [fromX, fromY] = corners[at];
+    const steps = Math.ceil(Math.hypot(x - fromX, y - fromY) / 190);
+    for (let step = 0; step < steps; step += 1) {
+      const wobble = Math.sin(points.length * 1.3) * 35;
+      points.push(fromX + ((x - fromX) * step) / steps + wobble, fromY + ((y - fromY) * step) / steps + wobble);
+    }
+  });
+  return points;
+}
+
+const PERIMETER = perimeter();
+
+function exploring(steps: number): Partial<Dashboard> {
+  const path = PERIMETER.slice(0, steps * 2);
+  const [fromX, fromY, x, y] = path.slice(-4);
+  return {
+    phase: "training",
+    availableCommands: ["pause", "stop", "dock"],
+    mapId: "new",
+    pose: { x, y, heading: Math.atan2(y - fromY, x - fromX) },
+    run: { id: "explore", kind: "mapping", mapId: "new", startedAt: 3, segments: [path] },
+  };
+}
+
+const docked: Dashboard = {
+  robot: KITCHEN,
+  link: "online",
+  phase: "docked",
+  batteryPercent: 100,
+  softwareVersion: "lewis+22.52.10+2023",
+  modelSku: "i755840",
+  availableCommands: ["start", "train"],
+  notice: null,
+  keepsMaps: true,
+  position: "known",
+  pose: { x: 0, y: 0, heading: 0 },
+  run: null,
+  mapId: "home",
+  rooms: [{ id: "5", name: "Kitchen" }],
+  supplies: [{ id: "bag", label: "ok" }],
+  trouble: null,
+  settings: [
+    { id: "language", value: "en-GB_1", choices: ["de-DE_1", "en-GB_1", "en-US_1", "pl-PL_1", "pl-PL_2"] },
+    { id: "passes", value: "auto", choices: ["auto", "one", "two"] },
+    { id: "finishFullBin", value: "on", choices: ["on", "off"] },
+    { id: "ecoCharge", value: "off", choices: ["on", "off"] },
+  ],
+};
+
+const REPORTED = Object.entries({
+  "audio.volume": "100",
+  batAuthEnable: "null",
+  "batInfo.cCount": "123",
+  "batInfo.mData": "303030333034303200000000000000000000000000",
+  "batInfo.mName": "PanasonicEnergy",
+  batPct: "100",
+  "bbmssn.nMssn": "412",
+  "bbmssn.nMssnC": "61",
+  "bbmssn.nMssnF": "14",
+  "bbmssn.nMssnOk": "337",
+  "bbrun.hr": "386",
+  "bbrun.nStuck": "58",
+  "bbrun.sqft": "1120",
+  "bin.full": "false",
+  "cleanMissionStatus.phase": "charge",
+  "dock.state": "301",
+  navSwVer: "01.12.01#1",
+  "netinfo.addr": "192.168.1.20",
+  "pmaps[0].made-up-map": "260101T101010",
+  "signal.rssi": "-48",
+  somethingNew: "",
+  softwareVer: "made+22.52.10",
+}).map(([path, value]) => ({ path, value }));
+
+const SCENES: Record<string, Partial<Dashboard>> = {
+  docked: {},
+  cleaning: {
+    phase: "cleaning",
+    batteryPercent: 72,
+    availableCommands: ["pause", "stop", "dock"],
+    run: live,
+    pose: { x: -2400, y: 2460, heading: 3.1 },
+  },
+  exploring: exploring(230),
+  lost: {
+    phase: "training",
+    batteryPercent: 58,
+    availableCommands: ["pause", "stop", "dock"],
+    position: "lost",
+    pose: null,
+    mapId: "new",
+    notice: {
+      level: "warning",
+      title: "The robot can’t tell where it is",
+      detail: "Turn on the lights, then wipe the camera on top and the sensors underneath.",
+    },
+  },
+  connecting: { link: "connecting", phase: "unknown", availableCommands: [], mapId: "new", pose: null },
+  retrying: {
+    link: "retrying",
+    trouble: "absent",
+    phase: "unknown",
+    availableCommands: [],
+    mapId: "new",
+    notice: {
+      level: "info",
+      title: "The robot doesn’t answer",
+      detail: "Check that it has power and uses the same Wi‑Fi as this computer.",
+    },
+  },
+  restarting: {
+    link: "retrying",
+    trouble: "refusing",
+    phase: "unknown",
+    availableCommands: [],
+    mapId: "new",
+    notice: {
+      level: "info",
+      title: "The robot is on Wi‑Fi, but won’t connect",
+      detail:
+        "It takes one connection at a time, so close the iRobot app. After a restart it needs a few minutes.",
+    },
+  },
+  rejected: { link: "rejected", phase: "unknown", availableCommands: [], mapId: "new" },
+  charging: { batteryPercent: 64, mapId: "new", pose: null, position: "unavailable" },
+  asleep: { mapId: "new", pose: null, position: "unavailable" },
+  mapping: {
+    phase: "training",
+    availableCommands: ["pause", "stop", "dock"],
+    mapId: "new",
+    pose: null,
+    position: "lost",
+  },
+  sweeping: {
+    phase: "cleaning",
+    availableCommands: ["pause", "stop", "dock"],
+    mapId: "new",
+    pose: null,
+    position: "unavailable",
+  },
+  simple: { keepsMaps: false, mapId: null, pose: null, position: "unavailable", rooms: [] },
+};
+
+/** Every state the workbench can show. */
+export const SCENE_NAMES = [...Object.keys(SCENES), "ignoring", "empty"];
+
+const AFTER: Partial<Record<Command, Partial<Dashboard>>> = {
+  start: { phase: "cleaning", availableCommands: ["pause", "stop", "dock"], run: live },
+  resume: { phase: "cleaning", availableCommands: ["pause", "stop", "dock"] },
+  pause: { phase: "paused", availableCommands: ["resume", "stop", "dock"] },
+  stop: { phase: "stopped", availableCommands: ["start", "dock"], run: null },
+  dock: { phase: "returning", availableCommands: ["pause", "stop"] },
+  train: { phase: "training", availableCommands: ["pause", "stop", "dock"] },
+};
+
+const STARTED = Date.now();
+const SAID: [Message["source"], string, unknown][] = [
+  ["sent", "req", { reqId: "0000002a", reqType: "current", conType: "local" }],
+  ["received", "data", { reqId: "0000002a", data: [{ pmap_id: "home", pmapv_id: "v1", coords: [{ type: "current", xyt: [-1.42, 0.86, 1.57] }] }] }],
+  ["received", "$aws/things/MADEUP/shadow/update", { state: { reported: { signal: { rssi: -54, snr: 38 } } } }],
+  ["sent", "cmd", { command: "start", time: 1797170000, initiator: "localApp" }],
+  ["session", "accepted", { command: "start", ms: 412 }],
+  ["received", "$aws/things/MADEUP/shadow/update", { state: { reported: { cleanMissionStatus: { cycle: "clean", phase: "run", error: 0, notReady: 0 }, batPct: 98 } } }],
+  ["sent", "delta", { state: { noAutoPasses: true, twoPass: true } }],
+  ["session", "ignored", { command: "passes" }],
+];
+
+/** A conversation that never ends: some of it is past, then two messages come every second. */
+function chatter(after: number): Message[] {
+  const now = 400 + Math.floor((Date.now() - STARTED) / 500);
+  return Array.from({ length: Math.max(0, now - after) }, (_, index) => {
+    const seq = after + index + 1;
+    const [source, topic, body] =
+      seq === 1 ? (["session", "connected", { address: "192.168.1.20" }] as const) : SAID[seq % SAID.length];
+    return { seq, at: STARTED + (seq - 400) * 500, source, topic, payload: JSON.stringify(body) };
+  });
+}
+
+/** Stands in for the Rust side with robots that follow commands. */
+export function playScene(scene: string) {
+  const dashboards: Record<string, Dashboard> = {
+    A: { ...docked, ...SCENES[scene] },
+    B: { ...docked, robot: UPSTAIRS, batteryPercent: 64 },
+  };
+  if (scene === "connecting") {
+    window.setTimeout(() => {
+      dashboards.A = { ...dashboards.A, ...SCENES.mapping, link: "online" };
+      void emit("robot-changed", { robotId: "A" });
+    }, CONNECTS_AFTER_MS);
+  }
+  if (scene === "exploring") {
+    let steps = 230;
+    window.setInterval(() => {
+      steps += 1;
+      dashboards.A = { ...dashboards.A, ...exploring(steps) };
+      void emit("robot-changed", { robotId: "A" });
+    }, 1000);
+  }
+  let robots = scene === "empty" ? [] : [KITCHEN, UPSTAIRS];
+
+  mockWindows("main");
+  mockIPC(
+    (command, payload) => {
+      const args = (payload ?? {}) as { robotId: string; command: Command; name: string };
+      switch (command) {
+        case "list_robots":
+          return robots;
+        case "discover_robots":
+          return [{ ...UPSTAIRS, id: "C", name: "Braava", model: "m611220", discoveryMethod: "broadcast" }];
+        case "get_dashboard":
+          return dashboards[args.robotId];
+        case "get_runs":
+          return args.robotId === "A" && scene !== "simple" ? [past] : [];
+        case "get_traffic":
+          return chatter((payload as unknown as { after: number }).after);
+        case "get_diagnostics":
+          return REPORTED;
+        case "control_robot":
+          if (scene === "ignoring") {
+            return false;
+          }
+          dashboards[args.robotId] = { ...dashboards[args.robotId], ...AFTER[args.command] };
+          return true;
+        case "change_setting": {
+          const { setting, value } = payload as unknown as { setting: string; value: string };
+          if (setting === "ecoCharge") {
+            return new Promise((answer) => window.setTimeout(() => answer(false), 1500));
+          }
+          const current = dashboards[args.robotId];
+          dashboards[args.robotId] = {
+            ...current,
+            settings: current.settings.map((item) => (item.id === setting ? { ...item, value } : item)),
+          };
+          void emit("robot-changed", { robotId: args.robotId });
+          return true;
+        }
+        case "rename_robot":
+          robots = robots.map((robot) =>
+            robot.id === args.robotId ? { ...robot, name: args.name } : robot,
+          );
+          return null;
+        case "pair_robot":
+          return new Promise(() => undefined);
+        case "plugin:menu|new":
+          return [1, "menu"];
+        default:
+          return null;
+      }
+    },
+    { shouldMockEvents: true },
+  );
+}

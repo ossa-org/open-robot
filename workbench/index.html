@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Open Roomba workbench</title>
+    <style>
+      body {
+        display: grid;
+        grid-template-rows: auto 1fr;
+        height: 100vh;
+        margin: 0;
+        font: 13px/1.35 system-ui, sans-serif;
+      }
+      form {
+        display: flex;
+        gap: 16px;
+        padding: 12px 16px;
+      }
+      main {
+        overflow: auto;
+        padding: 8px 16px 24px;
+      }
+      figure {
+        position: relative;
+        width: max-content;
+        margin: 0 auto;
+      }
+      figcaption {
+        padding-bottom: 8px;
+        text-align: center;
+      }
+      .lights {
+        position: absolute;
+        top: 17px;
+        left: 20px;
+        display: flex;
+        gap: 9px;
+        pointer-events: none;
+      }
+      .lights i {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #ff5f57;
+      }
+      .lights i:nth-child(2) {
+        background: #febc2e;
+      }
+      .lights i:nth-child(3) {
+        background: #28c840;
+      }
+      .lights[hidden] {
+        display: none;
+      }
+      .pane {
+        position: relative;
+      }
+      iframe {
+        display: block;
+        border: 1px solid light-dark(#c9cccb, #4a4d4c);
+        border-radius: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <form>
+      <label>Scene <select name="scene"></select></label>
+      <label>
+        Theme
+        <select name="theme">
+          <option value="light dark">System</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label>
+        Window
+        <select name="size">
+          <option value="1080x720">Default</option>
+          <option value="720x520">Smallest</option>
+          <option value="1600x1000">Large</option>
+        </select>
+      </label>
+      <button>Restart scene</button>
+    </form>
+    <main>
+      <figure>
+        <figcaption>A picture of the app with made-up robots. Close this tab to leave.</figcaption>
+        <div class="pane">
+          <iframe title="Scene"></iframe>
+          <div class="lights" aria-hidden="true" hidden><i></i><i></i><i></i></div>
+        </div>
+      </figure>
+    </main>
+    <script type="module" src="./workbench.ts"></script>
+  </body>
+</html>

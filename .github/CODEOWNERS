@@ -1,0 +1,15 @@
+*                                         @sonquer
+
+/crates/domain/                           @sonquer
+/crates/app/                              @sonquer
+/crates/infrastructure/                   @sonquer
+/crates/infrastructure/src/storage/       @sonquer
+/src-tauri/                               @sonquer
+/src/                                     @sonquer
+/workbench/                               @sonquer
+
+/docs/decisions/                          @sonquer
+/.github/                                 @sonquer
+/AGENTS.md                                @sonquer
+/MAINTAINERS.md                           @sonquer
+/LICENSE-*                                @sonquer

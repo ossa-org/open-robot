@@ -1,0 +1,20 @@
+[package]
+name = "open-roomba-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+open-roomba-domain.workspace = true
+async-trait.workspace = true
+serde = { workspace = true, features = ["derive"] }
+thiserror.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util", "macros", "rt", "sync", "time"] }
+
+[lints]
+workspace = true
