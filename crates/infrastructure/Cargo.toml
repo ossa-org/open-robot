@@ -15,7 +15,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-toml = "0.8"
+toml = "1.2"
 if-addrs = "0.16"
 openssl = { version = "0.10", features = ["vendored"] }
 tokio-openssl = "0.6"
