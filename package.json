@@ -1,7 +1,6 @@
 {
   "name": "open-robot",
   "private": true,
-  "version": "0.1.0",
   "description": "Local desktop control for iRobot Roomba and Braava robots, without an account or a cloud",
   "license": "MIT OR Apache-2.0",
   "repository": {

@@ -6,6 +6,11 @@
 
 Your Roomba, from your desktop. No account, no cloud.
 
+[![CI](https://github.com/ossa-org/open-robot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ossa-org/open-robot/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/ossa-org/open-robot?label=Release&labelColor=333&color=555)](https://github.com/ossa-org/open-robot/releases)
+[![Licence](https://img.shields.io/badge/Licence-MIT%20or%20Apache--2.0-555?labelColor=333)](#license)
+[![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-555?labelColor=333)](#getting-started)
+
 [Why](#why) · [What it does](#what-it-does) · [Supported robots](#supported-robots) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Contributing](#contributing)
 
 <picture>
@@ -104,9 +109,21 @@ Rust does the talking and the storing. The interface is React and three.js in a 
 
 ## Getting started
 
-There is no download yet, so the app is built from source. You need:
+The [releases](https://github.com/ossa-org/open-robot/releases) have an installer for macOS, Windows and Linux, with checksums. So far the app has been used only on macOS.
 
-- macOS, Windows or Linux. So far it has been used only on macOS
+The installers are not signed with an Apple or Microsoft certificate, so the system warns you the first time. On macOS, allow the app under System Settings, Privacy & Security. On Windows, choose **More info**, then **Run anyway**.
+
+Put the robot on its Home Base and choose **Add robot**. Hold HOME until it plays a tune, let go, and pair.
+
+Two things to know:
+
+- The robot takes one local connection at a time. While Open Robot is connected, the official app reaches the robot only through the cloud.
+- An export contains the robot passwords. Treat that file as a secret.
+
+### Building from source
+
+You need:
+
 - Rust 1.88 or newer, Node 22 or newer, and pnpm 10
 - A C compiler and Perl, for the OpenSSL that is built into the app
 - On Linux, the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux)
@@ -117,13 +134,6 @@ cd open-robot
 pnpm install
 cargo run -p open-robot
 ```
-
-Then put the robot on its Home Base and choose **Add robot**. Hold HOME until it plays a tune, let go, and pair.
-
-Two things to know:
-
-- The robot takes one local connection at a time. While Open Robot is connected, the official app reaches the robot only through the cloud.
-- An export contains the robot passwords. Treat that file as a secret.
 
 ## Contributing
 
@@ -173,3 +183,11 @@ The robot protocol was learned from [dorita980](https://github.com/koalazak/dori
 ### Trademarks
 
 Open Robot is an independent project. It is not made, endorsed or supported by iRobot. iRobot, Roomba and Braava are trademarks of iRobot Corporation and are used here only to say which robots the app works with. The wallpaper behind the window in the pictures is from macOS and belongs to Apple. The licences above do not cover any of them.
+
+## Contributors
+
+Everyone who has changed something here. Reports from robots we do not own count just as much.
+
+<a href="https://github.com/ossa-org/open-robot/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=ossa-org/open-robot" alt="The people who have contributed to Open Robot">
+</a>
