@@ -4,7 +4,7 @@ import { mood, robotName, statusText, tone } from "./model";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { Dashboard, PairedRobot } from "./types";
 
-const WIDTH_KEY = "open-roomba.sidebar.width";
+const WIDTH_KEY = "open-robot.sidebar.width";
 const MIN_WIDTH = 180;
 const MAX_WIDTH = 320;
 const DEFAULT_WIDTH = 220;

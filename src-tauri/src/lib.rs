@@ -6,8 +6,8 @@ mod tray;
 
 use std::collections::HashMap;
 
-use open_roomba_app::{AppServices, FloorRecorder, ListPairedRobots, ListPairedRobotsQuery};
-use open_roomba_domain::RobotId;
+use open_robot_app::{AppServices, FloorRecorder, ListPairedRobots, ListPairedRobotsQuery};
+use open_robot_domain::RobotId;
 use serde::Serialize;
 use state::AppState;
 use tauri::{AppHandle, Emitter, Manager, RunEvent};
@@ -65,7 +65,7 @@ pub fn run() {
             api::report_problem,
         ])
         .build(tauri::generate_context!())
-        .expect("error while building Open Roomba")
+        .expect("error while building Open Robot")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 let services = app.state::<AppState>().services.clone();

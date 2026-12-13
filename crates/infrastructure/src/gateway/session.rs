@@ -4,10 +4,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use mqttbytes::v4::Packet;
-use open_roomba_app::{
+use open_robot_app::{
     AppError, CommandOutcome, CommandRequest, LinkState, LinkTrouble, SettingChange, TrafficSource,
 };
-use open_roomba_domain::{RobotId, RobotPassword};
+use open_robot_domain::{RobotId, RobotPassword};
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::time::{Instant, MissedTickBehavior, interval, sleep, sleep_until, timeout};

@@ -6,39 +6,90 @@ const CONNECTS_AFTER_MS = 6000;
 const KITCHEN = { id: "A", name: "Dusty", model: "i755840", address: "192.168.1.20" };
 const UPSTAIRS = { id: "B", name: "Upstairs", model: "R675020", address: "192.168.1.21" };
 
-/** Parallel lanes over a rectangle, the way a robot covers a room. */
-function lanes(x: number, y: number, width: number, height: number, part = 1): number[] {
-  const points: number[] = [];
-  const count = Math.floor((height / 280) * part);
-  for (let lane = 0; lane <= count; lane += 1) {
-    const ends = lane % 2 === 0 ? [x, x + width] : [x + width, x];
-    const wobble = Math.sin(lane * 2.3) * 60;
-    points.push(ends[0] + wobble, y + lane * 280, ends[1] + wobble, y + lane * 280);
+type Box = [left: number, bottom: number, right: number, top: number];
+
+const LIVING: Box = [-4200, 500, -300, 3700];
+const BEDROOM: Box = [600, 900, 3200, 5100];
+const STUDY: Box = [-3800, 4200, -1400, 6300];
+const SOFA: Box = [-3500, 1500, -2500, 2900];
+const TABLE: Box = [-1500, 2500, -800, 3100];
+const BED: Box = [1400, 2900, 2500, 4400];
+const DESK: Box = [-3900, 5500, -2900, 6500];
+
+/** Lanes over a room that stop at its furniture. */
+function cover([left, bottom, right, top]: Box, furniture: Box[]): number[][] {
+  const pieces: number[][] = [];
+  for (let y = bottom, lane = 0; y <= top; y += 280, lane += 1) {
+    const wobble = Math.sin(lane * 2.3) * 45;
+    const inTheWay = furniture
+      .filter((box) => y > box[1] - 170 && y < box[3] + 170)
+      .sort((one, other) => one[0] - other[0]);
+    let from = left + wobble;
+    for (const box of inTheWay) {
+      if (box[0] - 170 > from) {
+        pieces.push([from, y, box[0] - 170, y]);
+      }
+      from = box[2] + 170;
+    }
+    if (from < right) {
+      pieces.push([from, y, right + wobble, y]);
+    }
   }
-  return points;
+  return pieces;
 }
+
+/** Once round a box, at a distance from its sides. */
+function round([left, bottom, right, top]: Box, away: number): number[] {
+  const [a, b, c, d] = [left - away, bottom - away, right + away, top + away];
+  return [a, b, c, b, c, d, a, d, a, b];
+}
+
+/** A small spiral over a spot the robot found dirty. */
+function scrub(x: number, y: number): number[] {
+  return Array.from({ length: 60 }, (_, step) => {
+    const turn = step / 4;
+    const reach = 60 + step * 5;
+    return [x + Math.cos(turn) * reach, y + Math.sin(turn) * reach];
+  }).flat();
+}
+
+const WAY_OUT = [0, 0, -900, 0, -900, 600];
+const TO_BEDROOM = [-900, 600, -600, 2000, 600, 2000];
+const TO_STUDY = [-900, 600, -2000, 2300, -2000, 3600, -2000, 4300];
 
 const past: Run = {
   id: "old",
   kind: "clean",
   mapId: "home",
-  startedAt: 1,
+  startedAt: 1797066000,
   segments: [
-    [0, 0, -900, 0, -900, 600],
-    lanes(-4200, 500, 3900, 3200),
-    [-600, 2000, 600, 2000],
-    lanes(600, 900, 2600, 4200),
-    lanes(-3800, 4200, 2400, 2100),
-    [-2600, 3600, -2600, 4300],
+    WAY_OUT,
+    ...cover(LIVING, [SOFA, TABLE]),
+    round(LIVING, 0),
+    round(SOFA, 180),
+    round(TABLE, 180),
+    scrub(-1150, 1300),
+    TO_BEDROOM,
+    ...cover(BEDROOM, [BED]),
+    round(BEDROOM, 0).slice(0, 4),
+    scrub(1200, 1500),
+    [...TO_BEDROOM].reverse().flatMap((_, at, all) => (at % 2 === 0 ? [all[at + 1], all[at]] : [])),
+    TO_STUDY,
+    ...cover(STUDY, [DESK]),
+    round(STUDY, 0).slice(0, 6),
+    TO_STUDY,
+    WAY_OUT,
   ],
 };
+
+const earlier: Run = { ...past, id: "older", startedAt: 1796893200, segments: past.segments.slice(0, 22) };
 
 const live: Run = {
   id: "now",
   kind: "clean",
   mapId: "home",
-  startedAt: 2,
-  segments: [[0, 0, -900, 0, -900, 600, ...lanes(-4200, 500, 3900, 3200, 0.6)]],
+  startedAt: 1797152400,
+  segments: [WAY_OUT, round(LIVING, 0), ...cover([-4200, 500, -300, 2460], [SOFA, TABLE])],
 };
 
 /** A robot that maps: along the walls of three rooms, round a table, and partly back again. */
@@ -133,7 +184,7 @@ const SCENES: Record<string, Partial<Dashboard>> = {
     batteryPercent: 72,
     availableCommands: ["pause", "stop", "dock"],
     run: live,
-    pose: { x: -2400, y: 2460, heading: 3.1 },
+    pose: { x: -300, y: 2460, heading: 0 },
   },
   exploring: exploring(230),
   lost: {
@@ -264,7 +315,7 @@ export function playScene(scene: string) {
         case "get_dashboard":
           return dashboards[args.robotId];
         case "get_runs":
-          return args.robotId === "A" && scene !== "simple" ? [past] : [];
+          return args.robotId === "A" && scene !== "simple" ? [past, earlier] : [];
         case "get_traffic":
           return chatter((payload as unknown as { after: number }).after);
         case "get_diagnostics":

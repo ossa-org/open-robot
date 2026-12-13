@@ -1,4 +1,4 @@
-use open_roomba_domain::{RobotId, Run};
+use open_robot_domain::{RobotId, Run};
 
 use crate::dto::parse_robot_id;
 use crate::error::AppError;

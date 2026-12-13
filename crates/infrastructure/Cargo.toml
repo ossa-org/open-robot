@@ -1,5 +1,5 @@
 [package]
-name = "open-roomba-infrastructure"
+name = "open-robot-infrastructure"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,8 +7,8 @@ publish.workspace = true
 license.workspace = true
 
 [dependencies]
-open-roomba-domain.workspace = true
-open-roomba-app.workspace = true
+open-robot-domain.workspace = true
+open-robot-app.workspace = true
 async-trait.workspace = true
 futures.workspace = true
 serde = { workspace = true, features = ["derive"] }

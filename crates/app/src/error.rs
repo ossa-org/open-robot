@@ -1,4 +1,4 @@
-use open_roomba_domain::DomainError;
+use open_robot_domain::DomainError;
 use thiserror::Error;
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]

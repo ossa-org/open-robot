@@ -1,87 +1,140 @@
-# Open Roomba
+<div align="center">
 
-Local desktop control for iRobot Roomba and Braava robots on your LAN. The app discovers the robot, pairs on the dock, and sends start, pause, resume, stop, and dock. It does not use an iRobot account, Home Assistant, or a cloud relay.
+<img src="src-tauri/icons/128x128@2x.png" width="112" alt="">
+
+# Open Robot
+
+Your Roomba, from your desktop. No account, no cloud.
+
+[Why](#why) · [What it does](#what-it-does) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Contributing](#contributing)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.png">
-  <img src="docs/images/map-light.png" alt="The map: a model of a home with estimated walls, a heatmap of the last run, and the robot on its base">
+  <img src="docs/images/map-light.png" alt="The map: a model of a home with estimated walls, a heatmap of one cleaning run, and the robot on its base">
 </picture>
 
-The map builds up from where the robot has driven while the app was open. Its walls are an estimate made from those drives, because the local protocol does not carry the robot's own rooms. Robots that do not report a position work without a map. The reasoning is [local maps](docs/decisions/local-maps.md).
+</div>
 
-The app is called Open Roomba and lives in the repository `open-robot`.
+## Why
 
-Robots released in 2025 and later that only speak Matter or the iRobot cloud are not supported.
+A Roomba sits a few metres away, on the same Wi‑Fi as your computer. The official app still goes through an account and a server on the internet to reach its full set of features. When Amazon's cloud failed on 20 October 2025, [the app, the login and Smart Maps went with it](https://status.irobot.com/pages/history/6009d1de31d97c052fce18d7), while the robots themselves were fine.
 
-## Layout
+Many of these robots also answer on the local network. Open Robot is a desktop app built on that. It talks to the robot directly, keeps what it learns on your computer, and works when the internet does not.
 
-| Document | What it is for |
-| --- | --- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Crates, flows, the robot protocol, where data lives |
-| [AGENTS.md](AGENTS.md) | Rules for people and agents changing the repo |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report, change and review something |
-| [MAINTAINERS.md](MAINTAINERS.md) | Who looks after what, and how decisions are made |
-| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
-| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How people treat each other here |
-| [docs/decisions/](docs/decisions/README.md) | Decisions that are hard to reverse |
+## What it does
 
-| Path | What it holds |
-| --- | --- |
-| `crates/domain` | Robot identity and mission rules, no I/O |
-| `crates/app` | Commands and queries |
-| `crates/infrastructure` | Discovery, pairing, MQTT, SQLite, TOML |
-| `src-tauri` | Desktop shell and the bridge into the crates |
-| `src` | The interface |
-| `workbench` | The interface with made-up robots |
+### See where it has been
 
-## Requirements
+Open Robot records the robot's position while it drives and builds a model of the floor from it. The heatmap shows where it passed once and where it kept coming back. Turn the model, zoom in, or go back to an earlier run.
 
-- macOS, Windows or Linux. Only macOS has been built and run so far
-- Rust 1.88 or newer
-- Node 22 or newer, pnpm 10
-- On Linux, the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux)
-- A C compiler and Perl, for the OpenSSL that is built into the app
+The walls are an estimate. They are worked out from the drives, because the robot does not share its own room map locally. They can be switched off.
+
+### Follow a run as it happens
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cleaning-dark.png">
+  <img src="docs/images/cleaning-light.png" alt="A cleaning run in progress, drawn behind the robot on the map">
+</picture>
+
+Start, pause, stop, or send it home. The path grows behind the robot as it goes.
+
+### Map a new home
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mapping-dark.png">
+  <img src="docs/images/mapping-light.png" alt="A mapping run: the robot follows the walls and the rooms take shape">
+</picture>
+
+Send the robot on a mapping run and watch the rooms take shape. It drives without cleaning.
+
+### Know what is wrong
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/help-dark.png">
+  <img src="docs/images/help-light.png" alt="A notice that the robot cannot tell where it is, with what to do about it">
+</picture>
+
+When the robot is stuck, lost or unreachable, the app says so in plain words, with the thing to try first.
+
+### Look under the hood
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/log-dark.png">
+  <img src="docs/images/log-light.png" alt="The log of messages between the app and the robot">
+</picture>
+
+Every message to and from the robot is in the log, in words and as it was sent. Filter it, copy it, or export it for a bug report.
+
+There is more: several robots side by side, a 3D view of each, its settings, rooms it has already learned, a menu bar icon with its state, and a backup file for moving to another computer.
+
+## How it works
+
+```mermaid
+flowchart LR
+  robot["Robot"] <-->|"MQTT over TLS, on your network"| app["Open Robot"]
+  app --> db[("This computer: passwords, runs, log")]
+  app --> map["Map, walls, heatmap"]
+```
+
+1. **Find.** The app asks the local network which robots are there.
+2. **Pair.** Holding HOME on the robot makes it hand over its own password, once. The password stays on this computer.
+3. **Talk.** One encrypted connection carries commands to the robot and its state back.
+4. **Draw.** The app asks for the position while the robot moves. The points become a run, and the runs become a map.
+
+Rust does the talking and the storing. The interface is React and three.js in a [Tauri](https://tauri.app) window. [ARCHITECTURE.md](ARCHITECTURE.md) has the details, [local maps](docs/decisions/local-maps.md) says why the map is drawn this way, and the [research](docs/research/local-map/README.md) lists what these robots do and do not share.
+
+## Robots
+
+Open Robot works with Roomba and Braava robots that accept a local connection. It reads abilities from what a robot reports, not from a list of models, so a robot without a position works without a map.
+
+It was built and tried on a Roomba i7. [Tell us about yours](https://github.com/ossa-org/open-robot/issues/new/choose), whether it works or not.
+
+Robots from 2025 and later that only speak Matter or the iRobot cloud are not supported.
 
 ## Getting started
+
+There is no download yet, so the app is built from source. You need:
+
+- macOS, Windows or Linux. So far it has been used only on macOS
+- Rust 1.88 or newer, Node 22 or newer, and pnpm 10
+- A C compiler and Perl, for the OpenSSL that is built into the app
+- On Linux, the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux)
 
 ```bash
 git clone https://github.com/ossa-org/open-robot.git
 cd open-robot
 pnpm install
-pnpm tauri dev
+cargo run -p open-robot
 ```
 
-`cargo run -p open-roomba` builds the interface, then launches the same app without hot reload.
+Then put the robot on its Home Base and choose **Add robot**. Hold HOME until it plays a tune, let go, and pair.
 
-Pair a robot with it on the Home Base:
+Two things to know:
 
-1. Scan the LAN.
-2. Hold HOME until it plays a tune, then let go. The Wi‑Fi light flashes.
-3. Pair. The password stays in a local SQLite file and is reused until you forget the robot.
-
-The official iRobot app cannot use the local connection while Open Roomba is connected. It can still reach the robot through the cloud.
-
-Export writes a TOML file that includes each robot password. Treat that file as a secret. The shape of the file is in [ARCHITECTURE.md](ARCHITECTURE.md#data-stores).
-
-## Development
-
-```bash
-cargo test -p open-roomba-domain -p open-roomba-app -p open-roomba-infrastructure
-pnpm exec tsc --noEmit
-pnpm test
-```
-
-`pnpm workbench` opens the interface at `http://127.0.0.1:1430` with made-up robots, in every state, theme, and window size. It lives in `workbench` and is not part of the app. System menus and dialogs do not open there.
-
-`unsafe` is forbidden in the workspace. `dbg!`, `todo!`, `unimplemented!`, and stdout prints are denied by Clippy.
+- The robot takes one local connection at a time. While Open Robot is connected, the official app reaches the robot only through the cloud.
+- An export contains the robot passwords. Treat that file as a secret.
 
 ## Contributing
 
-Contributions are welcome, also from people without a robot. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome, also from people without a robot: `pnpm workbench` opens the interface with made-up robots in every state. `pnpm tauri dev` runs the app and reloads the interface as you edit it.
+
+| Document | What it is for |
+| --- | --- |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to report, change and review something |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Crates, flows, the robot protocol, where data lives |
+| [AGENTS.md](AGENTS.md) | Rules for people and agents changing the repo |
+| [docs/decisions/](docs/decisions/README.md) | Decisions that are hard to reverse |
+| [docs/research/](docs/research/local-map/README.md) | What is publicly known about the local map |
+| [docs/images/](docs/images/README.md) | How the pictures on this page are made |
+| [MAINTAINERS.md](MAINTAINERS.md) | Who looks after what, and how decisions are made |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How people treat each other here |
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as below, without any additional terms or conditions.
 
 ## License
+
+Open Robot is a project of [OSSA](https://github.com/ossa-org), Open Source Software Anything.
 
 Licensed under either of
 
@@ -108,4 +161,4 @@ The robot protocol was learned from [dorita980](https://github.com/koalazak/dori
 
 ### Trademarks
 
-Open Roomba is an independent project. It is not made, endorsed or supported by iRobot. iRobot, Roomba and Braava are trademarks of iRobot Corporation and are used here only to say which robots the app works with. The licences above do not cover them.
+Open Robot is an independent project. It is not made, endorsed or supported by iRobot. iRobot, Roomba and Braava are trademarks of iRobot Corporation and are used here only to say which robots the app works with. The licences above do not cover them.

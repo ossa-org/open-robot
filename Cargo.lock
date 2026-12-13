@@ -2634,12 +2634,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "open-roomba"
+name = "open-robot"
 version = "0.1.0"
 dependencies = [
- "open-roomba-app",
- "open-roomba-domain",
- "open-roomba-infrastructure",
+ "open-robot-app",
+ "open-robot-domain",
+ "open-robot-infrastructure",
  "serde",
  "serde_json",
  "tauri",
@@ -2653,25 +2653,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "open-roomba-app"
+name = "open-robot-app"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "open-roomba-domain",
+ "open-robot-domain",
  "serde",
  "thiserror 2.0.21",
  "tokio",
 ]
 
 [[package]]
-name = "open-roomba-domain"
+name = "open-robot-domain"
 version = "0.1.0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
-name = "open-roomba-infrastructure"
+name = "open-robot-infrastructure"
 version = "0.1.0"
 dependencies = [
  "async-trait",
@@ -2679,8 +2679,8 @@ dependencies = [
  "futures",
  "if-addrs",
  "mqttbytes",
- "open-roomba-app",
- "open-roomba-domain",
+ "open-robot-app",
+ "open-robot-domain",
  "openssl",
  "sea-orm",
  "serde",

@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use open_roomba_domain::{RobotId, RobotPassword};
+use open_robot_domain::{RobotId, RobotPassword};
 
 use crate::AppError;
 

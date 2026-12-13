@@ -3,8 +3,8 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use open_roomba_app::{AppError, RobotDiscoveryPort};
-use open_roomba_domain::{DiscoveredRobot, DiscoveryMethod, LocalNetwork, RobotId};
+use open_robot_app::{AppError, RobotDiscoveryPort};
+use open_robot_domain::{DiscoveredRobot, DiscoveryMethod, LocalNetwork, RobotId};
 use serde::Deserialize;
 use tokio::net::UdpSocket;
 use tokio::time::{Instant, timeout};

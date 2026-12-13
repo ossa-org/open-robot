@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use open_roomba_app::{LinkState, LinkTrouble, RobotSnapshot, RoomTarget};
-use open_roomba_domain::{Capabilities, FloorPose, MissionPhase, Position, PositionSource, Run};
+use open_robot_app::{LinkState, LinkTrouble, RobotSnapshot, RoomTarget};
+use open_robot_domain::{Capabilities, FloorPose, MissionPhase, Position, PositionSource, Run};
 use tokio::time::Instant;
 
 use super::protocol::{MapRef, PositionReply, RobotEvent};
@@ -255,7 +255,7 @@ impl Twin {
 
 #[cfg(test)]
 mod tests {
-    use open_roomba_domain::RunKind;
+    use open_robot_domain::RunKind;
     use serde_json::{Value, json};
 
     use super::*;

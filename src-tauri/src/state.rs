@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
-use open_roomba_app::AppServices;
-use open_roomba_infrastructure::{
+use open_robot_app::AppServices;
+use open_robot_infrastructure::{
     LocalDataStore, MqttRobotGateway, SessionLog, SystemNetworkInterfaces, TlsPasswordClient,
     UdpRobotDiscovery,
 };

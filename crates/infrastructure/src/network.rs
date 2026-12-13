@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use if_addrs::{IfAddr, Ifv4Addr};
-use open_roomba_app::{AppError, LocalNetworkPort};
-use open_roomba_domain::{LocalNetwork, Subnet};
+use open_robot_app::{AppError, LocalNetworkPort};
+use open_robot_domain::{LocalNetwork, Subnet};
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemNetworkInterfaces;

@@ -3,7 +3,7 @@
   "app": {
     "windows": [
       {
-        "title": "Open Roomba",
+        "title": "Open Robot",
         "width": 1080,
         "height": 720,
         "minWidth": 720,

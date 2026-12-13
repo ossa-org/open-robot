@@ -1,4 +1,4 @@
-use open_roomba_domain::{FloorPoint, MissionPhase, RobotCommand, RobotId, Run, RunKind};
+use open_robot_domain::{FloorPoint, MissionPhase, RobotCommand, RobotId, Run, RunKind};
 
 use crate::commands::{
     ChangeSetting, ChangeSettingCommand, ControlRobot, ControlRobotCommand, ForgetRobot,
@@ -368,7 +368,7 @@ async fn rename_robot_command_updates_local_name() {
 async fn export_and_import_preserve_multi_robot_backup() {
     let source = FakeBundle::new();
     let first = sample_discovered_robot();
-    let second_id = open_roomba_domain::RobotId::parse("FEDCBA9876543210").expect("id");
+    let second_id = open_robot_domain::RobotId::parse("FEDCBA9876543210").expect("id");
     source
         .pairing
         .passwords

@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use open_roomba_domain::{RobotCommand, RobotId};
+use open_robot_domain::{RobotCommand, RobotId};
 use tokio::time::{Instant, sleep};
 
 use crate::dto::{parse_robot_command, parse_robot_id};

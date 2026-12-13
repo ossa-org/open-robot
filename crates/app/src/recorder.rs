@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use open_roomba_domain::{FloorPoint, RobotId};
+use open_robot_domain::{FloorPoint, RobotId};
 
 use crate::error::AppError;
 use crate::ports::RoomTarget;

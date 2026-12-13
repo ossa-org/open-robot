@@ -1,4 +1,4 @@
-Open Roomba is built from the packages below. Each stays under its own licence.
+Open Robot is built from the packages below. Each stays under its own licence.
 The licence texts that came with the packages follow the list.
 
 @tauri-apps/api 2.11.1

@@ -30,10 +30,10 @@ export function confirmExport() {
   });
 }
 
-const FILTERS = [{ name: "Open Roomba", extensions: ["toml"] }];
+const FILTERS = [{ name: "Open Robot", extensions: ["toml"] }];
 
 export const pickExportPath = () =>
-  save({ defaultPath: "Open Roomba.toml", filters: FILTERS });
+  save({ defaultPath: "Open Robot.toml", filters: FILTERS });
 
 export const pickImportPath = () => open({ multiple: false, filters: FILTERS });
 

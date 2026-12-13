@@ -1,5 +1,5 @@
-use open_roomba_app::CommandRequest;
-use open_roomba_domain::FloorPose;
+use open_robot_app::CommandRequest;
+use open_robot_domain::FloorPose;
 use serde_json::{Value, json};
 
 pub const COMMAND_TOPIC: &str = "cmd";
@@ -100,7 +100,7 @@ pub fn command_payload(request: &CommandRequest, map: Option<&MapRef>, time: u64
         "time": time,
         "initiator": "localApp",
     });
-    if request.command != open_roomba_domain::RobotCommand::Start {
+    if request.command != open_robot_domain::RobotCommand::Start {
         return body;
     }
     if let Some(map) = map {
@@ -116,8 +116,8 @@ pub fn command_payload(request: &CommandRequest, map: Option<&MapRef>, time: u64
 
 #[cfg(test)]
 mod tests {
-    use open_roomba_app::RoomTarget;
-    use open_roomba_domain::RobotCommand;
+    use open_robot_app::RoomTarget;
+    use open_robot_domain::RobotCommand;
 
     use super::*;
 

@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use open_roomba_domain::{
+use open_robot_domain::{
     Capabilities, Position, Robot, RobotCommand, RobotId, RobotPassword, RobotStatus, Run,
 };
 use tokio::sync::broadcast;

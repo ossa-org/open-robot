@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 use std::str::FromStr;
 
-use open_roomba_domain::{Robot, RobotId, RobotPassword};
+use open_robot_domain::{Robot, RobotId, RobotPassword};
 
 use crate::dto::PairedRobotView;
 use crate::error::AppError;

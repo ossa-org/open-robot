@@ -1,4 +1,4 @@
-use open_roomba_app::{AppError, RobotBackup};
+use open_robot_app::{AppError, RobotBackup};
 
 pub fn encode_backup_toml(backup: &RobotBackup) -> Result<String, AppError> {
     toml::to_string_pretty(backup).map_err(|error| AppError::Storage(error.to_string()))
@@ -10,7 +10,7 @@ pub fn decode_backup_toml(contents: &str) -> Result<RobotBackup, AppError> {
 
 #[cfg(test)]
 mod tests {
-    use open_roomba_app::ExportedRobot;
+    use open_robot_app::ExportedRobot;
 
     use super::*;
 

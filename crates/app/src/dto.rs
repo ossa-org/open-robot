@@ -1,4 +1,4 @@
-use open_roomba_domain::{
+use open_robot_domain::{
     DiscoveredRobot, DiscoveryMethod, MissionPhase, Notice, NoticeInput, Robot, RobotCommand,
     RobotId,
 };
@@ -95,7 +95,7 @@ impl DashboardView {
     }
 }
 
-pub fn parse_robot_id(value: &str) -> Result<RobotId, open_roomba_domain::DomainError> {
+pub fn parse_robot_id(value: &str) -> Result<RobotId, open_robot_domain::DomainError> {
     RobotId::parse(value)
 }
 

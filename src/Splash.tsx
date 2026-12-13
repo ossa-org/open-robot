@@ -19,7 +19,7 @@ export function Splash({ ready, onDone }: { ready: boolean; onDone: () => void }
         height="88"
         viewBox="0 0 64 64"
         role="img"
-        aria-label="Open Roomba"
+        aria-label="Open Robot"
         onTransitionEnd={onDone}
       >
         <path className="logo-ring" d="M19.28 52.35A24 24 0 1 1 44.72 52.35" />

@@ -3,11 +3,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use open_roomba_app::{
+use open_robot_app::{
     AppError, CommandOutcome, CommandRequest, LinkState, ReportedField, RobotGatewayPort,
     RobotSnapshot, SettingChange, TrafficEntry,
 };
-use open_roomba_domain::{Robot, RobotId, RobotPassword};
+use open_robot_domain::{Robot, RobotId, RobotPassword};
 use tokio::sync::{Mutex, broadcast, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, timeout};

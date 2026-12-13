@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use open_roomba_app::{AppError, CredentialStorePort};
-use open_roomba_domain::{RobotId, RobotPassword};
+use open_robot_app::{AppError, CredentialStorePort};
+use open_robot_domain::{RobotId, RobotPassword};
 use sea_orm::{ActiveValue, ConnectionTrait, DatabaseConnection, EntityTrait, Schema};
 
 use super::credential_entity::{self, ActiveModel, Entity};

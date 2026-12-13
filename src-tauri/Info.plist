@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Open Roomba finds and controls your robot over your home network.</string>
+  <string>Open Robot finds and controls your robot over your home network.</string>
 </dict>
 </plist>

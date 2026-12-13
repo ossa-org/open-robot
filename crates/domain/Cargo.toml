@@ -1,5 +1,5 @@
 [package]
-name = "open-roomba-domain"
+name = "open-robot-domain"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

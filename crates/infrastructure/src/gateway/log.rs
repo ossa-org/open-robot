@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use open_roomba_app::AppError;
+use open_robot_app::AppError;
 use serde_json::Value;
 
 use crate::private_file::keep_private;
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn records_a_command_and_redacts_a_password() {
         let path = std::env::temp_dir().join(format!(
-            "open-roomba-session-{}-{}.jsonl",
+            "open-robot-session-{}-{}.jsonl",
             std::process::id(),
             unique_suffix()
         ));

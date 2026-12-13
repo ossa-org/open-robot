@@ -1,4 +1,4 @@
-use open_roomba_domain::DiscoveredRobot;
+use open_robot_domain::DiscoveredRobot;
 
 use crate::dto::DiscoveredRobotView;
 use crate::error::AppError;

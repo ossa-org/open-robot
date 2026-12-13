@@ -1,5 +1,5 @@
-use open_roomba_app::{ReportedField, RoomTarget, Setting, SupplyNote};
-use open_roomba_domain::{
+use open_robot_app::{ReportedField, RoomTarget, Setting, SupplyNote};
+use open_robot_domain::{
     BatteryLevel, BinStatus, Diagnostics, Fault, FloorPose, MissionPhase, RobotStatus, RunKind,
 };
 use serde_json::{Value, json};

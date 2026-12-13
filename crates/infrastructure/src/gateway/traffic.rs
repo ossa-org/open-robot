@@ -2,8 +2,8 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use open_roomba_app::{TrafficEntry, TrafficSource};
-use open_roomba_domain::RobotPassword;
+use open_robot_app::{TrafficEntry, TrafficSource};
+use open_robot_domain::RobotPassword;
 
 const KEPT: usize = 5_000;
 const KEPT_BYTES: usize = 8 * 1024 * 1024;

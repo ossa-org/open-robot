@@ -3,8 +3,8 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use open_roomba_app::{AppError, PairingPort};
-use open_roomba_domain::RobotPassword;
+use open_robot_app::{AppError, PairingPort};
+use open_robot_domain::RobotPassword;
 use openssl::ssl::Ssl;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;

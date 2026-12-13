@@ -13,13 +13,16 @@ const SIDEBAR_SHORTCUT: &str = if cfg!(target_os = "macos") {
 
 /// Builds the menu bar. Items of our own are forwarded to the interface as `menu` events.
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
-    let application = SubmenuBuilder::new(app, "Open Roomba")
+    let application = SubmenuBuilder::new(app, "Open Robot")
         .item(&PredefinedMenuItem::about(
             app,
             None,
             Some(AboutMetadata {
                 license: Some("MIT OR Apache-2.0".to_owned()),
-                copyright: Some("© 2026 The Open Roomba contributors".to_owned()),
+                copyright: Some(
+                    "© 2026 OSSA (Open Source Software Anything) and the Open Robot contributors"
+                        .to_owned(),
+                ),
                 ..AboutMetadata::default()
             }),
         )?)

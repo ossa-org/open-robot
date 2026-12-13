@@ -1,4 +1,4 @@
-use open_roomba_app::AppError;
+use open_robot_app::AppError;
 use openssl::ssl::{SslConnector, SslMethod, SslOptions, SslVerifyMode};
 
 /// Accepts what robots offer: self-signed certificates, legacy renegotiation, and, on older

@@ -842,6 +842,13 @@ button {
   -webkit-backdrop-filter: blur(24px);
 }
 
+.map-tools .tabs,
+.map-runs .tabs,
+.passes,
+.view-switch {
+  background: linear-gradient(var(--hover), var(--hover)), color-mix(in srgb, var(--paper) 88%, transparent);
+}
+
 .map-tools {
   position: absolute;
   right: 16px;
@@ -873,12 +880,12 @@ button {
   bottom: 16px;
   left: 16px;
   display: grid;
-  justify-items: center;
+  width: 178px;
   gap: 8px;
 }
 
 .map-runs .tabs {
-  grid-auto-columns: auto;
+  grid-template-columns: 28px 1fr 28px;
   margin: 0;
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
@@ -887,7 +894,6 @@ button {
 .map-runs button {
   display: grid;
   place-items: center;
-  min-width: 28px;
 }
 
 .map-runs button:disabled {
@@ -895,45 +901,29 @@ button {
 }
 
 .map-runs .map-run {
-  min-width: 108px;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .passes {
-  display: flex;
+  display: grid;
+  grid-template-columns: 28px 1fr 28px;
   align-items: center;
-  gap: 3px;
   height: 28px;
-  font-size: 11px;
+  padding: 0 2px;
+  border-radius: 8px;
   color: var(--text-soft);
-}
-
-.passes[hidden] {
-  visibility: hidden;
+  font-size: 11px;
+  text-align: center;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
 }
 
 .passes i {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  background: var(--heat-1);
-}
-
-.passes i[data-count="2"] {
-  background: var(--heat-2);
-}
-
-.passes i[data-count="3"] {
-  background: var(--heat-3);
-}
-
-.passes i[data-count="4"] {
-  background: var(--heat-4);
-}
-
-.passes span {
-  margin-inline: 3px;
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--heat-1), var(--heat-2), var(--heat-3), var(--heat-4));
 }
 
 @container robot (width < 530px) {

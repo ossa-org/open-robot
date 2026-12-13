@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use open_roomba_app::{
+use open_robot_app::{
     ChangeSetting, ChangeSettingCommand, CommandOutcome, ConnectRobot, ConnectRobotCommand,
     ControlRobot, ControlRobotCommand, DashboardView, DiscoverRobots, DiscoverRobotsQuery,
     DiscoveredRobotView, ExportRobots, ExportRobotsQuery, ForgetRobot, ForgetRobotCommand,
@@ -9,8 +9,8 @@ use open_roomba_app::{
     ListPairedRobots, ListPairedRobotsQuery, PairRobot, PairRobotCommand, PairedRobotView,
     RenameRobot, RenameRobotCommand, TrafficSource,
 };
-use open_roomba_domain::{NoticeLevel, Position, Run, RunKind};
-use open_roomba_infrastructure::{decode_backup_toml, encode_backup_toml, write_private};
+use open_robot_domain::{NoticeLevel, Position, Run, RunKind};
+use open_robot_infrastructure::{decode_backup_toml, encode_backup_toml, write_private};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
@@ -25,8 +25,8 @@ pub struct ApiError {
     pub message: String,
 }
 
-impl From<open_roomba_app::AppError> for ApiError {
-    fn from(value: open_roomba_app::AppError) -> Self {
+impl From<open_robot_app::AppError> for ApiError {
+    fn from(value: open_robot_app::AppError) -> Self {
         tracing::warn!(code = value.code(), error = %value.cause(), "request failed");
         Self {
             code: value.code(),

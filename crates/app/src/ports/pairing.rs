@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 
 use async_trait::async_trait;
-use open_roomba_domain::RobotPassword;
+use open_robot_domain::RobotPassword;
 
 use crate::AppError;
 

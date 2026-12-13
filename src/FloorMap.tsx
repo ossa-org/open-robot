@@ -47,8 +47,6 @@ const SMALLEST_ROBOT = 20;
 const REPORT_MS = 1000;
 const FRAME_MS = 1000 / 30;
 const EASE_MS = 130;
-const WHEEL_STEP = 30;
-const WHEEL_PAUSE_MS = 200;
 
 type FloorMapProps = {
   past: Run[];
@@ -65,8 +63,8 @@ type FloorMapProps = {
 type Hold = "floor" | "robot" | "free";
 
 /**
- * The floor in 3D. Dragging turns it. The right button, Shift or two fingers move it, a pinch
- * or the wheel comes closer, and a double-click flies to a place.
+ * The floor in 3D. Dragging turns it. The right button or Shift moves it, scrolling or a pinch
+ * comes closer, and a double-click flies to a place.
  */
 export function FloorMap({ past, current, pose, docked, mood, motion, look, empties }: FloorMapProps) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -314,23 +312,16 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
     if (!canvas) {
       return;
     }
-    let wheel = false;
-    let lastTurn = -Infinity;
     let pinched = 1;
-    /** A wheel jumps from its first step and only up or down. Two fingers start gently. */
+    /** Scrolling comes closer or goes further away. With Shift it moves the floor. */
     const onWheel = (event: globalThis.WheelEvent) => {
       event.preventDefault();
-      if (event.timeStamp - lastTurn > WHEEL_PAUSE_MS) {
-        wheel = event.deltaMode !== 0 || (event.deltaX === 0 && Math.abs(event.deltaY) >= WHEEL_STEP);
-      }
-      lastTurn = event.timeStamp;
       const { clientX, clientY, deltaX, deltaY } = event;
       const lines = event.deltaMode === 0 ? 1 : 16;
-      if (event.ctrlKey || event.metaKey || wheel) {
-        const pace = event.ctrlKey && !wheel ? PINCH_PER_PIXEL : ZOOM_PER_PIXEL;
-        zoom(Math.exp(deltaY * lines * pace), clientX, clientY);
+      if (event.shiftKey) {
+        move(placeUnder(clientX + deltaX * lines, clientY + deltaY * lines), placeUnder(clientX, clientY));
       } else {
-        move(placeUnder(clientX + deltaX, clientY + deltaY), placeUnder(clientX, clientY));
+        zoom(Math.exp(deltaY * lines * (event.ctrlKey ? PINCH_PER_PIXEL : ZOOM_PER_PIXEL)), clientX, clientY);
       }
     };
     /** WebKit reports a pinch as a gesture of its own, not as a wheel. */
@@ -420,6 +411,13 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
       />
       {chosen ? (
         <div className="map-runs">
+          {heated ? (
+            <div className="passes" role="img" aria-label="Hotter means driven over more often, from once to four times">
+              <span>1×</span>
+              <i />
+              <span>4×</span>
+            </div>
+          ) : null}
           {history.length > 1 ? (
             <div className="tabs" role="group" aria-label="Run">
               <button type="button" aria-label="Earlier run" disabled={at === 0} onClick={() => pick(history[at - 1])}>
@@ -449,13 +447,6 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
               </button>
             </div>
           ) : null}
-          <div className="passes" hidden={!heated} role="img" aria-label="Hotter means driven over more often, from once to four times">
-            <span>1×</span>
-            {[1, 2, 3, 4].map((count) => (
-              <i key={count} data-count={count} />
-            ))}
-            <span>4×</span>
-          </div>
         </div>
       ) : null}
       <div className="map-tools">

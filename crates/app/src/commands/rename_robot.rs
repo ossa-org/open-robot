@@ -1,4 +1,4 @@
-use open_roomba_domain::RobotId;
+use open_robot_domain::RobotId;
 
 use crate::dto::PairedRobotView;
 use crate::error::AppError;

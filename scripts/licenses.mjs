@@ -129,7 +129,7 @@ for (const part of parts) {
 }
 const rule = "=".repeat(80);
 const content = [
-  "Open Roomba is built from the packages below. Each stays under its own licence.",
+  "Open Robot is built from the packages below. Each stays under its own licence.",
   "The licence texts that came with the packages follow the list.",
   "",
   ...parts.map(({ name, license, home }) => `${name}\n  ${license}\n  ${home}`),

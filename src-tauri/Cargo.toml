@@ -1,5 +1,5 @@
 [package]
-name = "open-roomba"
+name = "open-robot"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,16 +7,16 @@ publish.workspace = true
 license.workspace = true
 
 [lib]
-name = "open_roomba_lib"
+name = "open_robot_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-open-roomba-domain.workspace = true
-open-roomba-app.workspace = true
-open-roomba-infrastructure.workspace = true
+open-robot-domain.workspace = true
+open-robot-app.workspace = true
+open-robot-infrastructure.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 tokio.workspace = true

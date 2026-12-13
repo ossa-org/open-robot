@@ -4,7 +4,7 @@
 //! lacks the ability. Fields that belong together are written together, because the firmware
 //! drops half a pair.
 
-use open_roomba_app::Setting;
+use open_robot_app::Setting;
 use serde_json::{Value, json};
 
 const PASSES: [(&str, [bool; 2]); 3] = [

@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use open_roomba_app::{AppError, FloorStorePort, RoomTarget};
-use open_roomba_domain::{FloorPoint, RobotId, Run, RunKind};
+use open_robot_app::{AppError, FloorStorePort, RoomTarget};
+use open_robot_domain::{FloorPoint, RobotId, Run, RunKind};
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{
     ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,

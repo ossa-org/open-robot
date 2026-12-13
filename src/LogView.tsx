@@ -139,7 +139,7 @@ export function LogView({ robotId }: { robotId: string }) {
   async function save() {
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
     const contents = toJsonLines(taken);
-    const path = await pickLogPath(`Open Roomba ${stamp}.jsonl`);
+    const path = await pickLogPath(`Open Robot ${stamp}.jsonl`);
     if (path) {
       await exportTraffic(path, contents)
         .then(() => setNote("Saved"))

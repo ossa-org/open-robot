@@ -3,7 +3,7 @@ use std::net::Ipv4Addr;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use open_roomba_domain::{
+use open_robot_domain::{
     BatteryLevel, BinStatus, Diagnostics, DiscoveredRobot, DiscoveryMethod, LocalNetwork,
     MissionPhase, Robot, RobotCommand, RobotId, RobotPassword, RobotStatus, Run, Subnet,
 };

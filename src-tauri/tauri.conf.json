@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Open Roomba",
+  "productName": "Open Robot",
   "version": "0.1.0",
-  "identifier": "com.openroomba.app",
+  "identifier": "com.openrobot.app",
   "build": {
     "beforeDevCommand": "pnpm dev -- --host 127.0.0.1 --port 1420",
     "devUrl": "http://127.0.0.1:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Open Roomba",
+        "title": "Open Robot",
         "width": 1080,
         "height": 720,
         "minWidth": 720,

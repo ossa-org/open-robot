@@ -6,11 +6,11 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use mark::{FRAMES, Mark};
-use open_roomba_app::{
+use open_robot_app::{
     AppServices, CommandOutcome, ControlRobot, ControlRobotCommand, DashboardView, GetDashboard,
     GetDashboardQuery, LinkState, ListPairedRobots, ListPairedRobotsQuery,
 };
-use open_roomba_domain::{NoticeLevel, RobotCommand};
+use open_robot_domain::{NoticeLevel, RobotCommand};
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, Wry};
@@ -48,7 +48,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(mark::image(Mark::Offline))
         .icon_as_template(true)
-        .tooltip("Open Roomba")
+        .tooltip("Open Robot")
         .menu(&menu(app, &[])?)
         .build(app)?;
     tauri::async_runtime::spawn(animate(app.clone()));
@@ -111,7 +111,7 @@ async fn control(app: AppHandle, command: String, robot_id: String) {
     };
     app.dialog()
         .message(problem)
-        .title("Open Roomba")
+        .title("Open Robot")
         .show(|_| {});
 }
 
@@ -180,7 +180,7 @@ fn menu(app: &AppHandle, robots: &[TrayRobot]) -> tauri::Result<Menu<Wry>> {
     }
     builder
         .text(format!("{PREFIX}open"), "Show Window")
-        .text(format!("{PREFIX}quit"), "Quit Open Roomba")
+        .text(format!("{PREFIX}quit"), "Quit Open Robot")
         .build()
 }
 
@@ -279,7 +279,7 @@ fn condition(robots: &[TrayRobot]) -> Condition {
 
 fn tooltip(robots: &[TrayRobot]) -> String {
     if robots.is_empty() {
-        return "Open Roomba".to_owned();
+        return "Open Robot".to_owned();
     }
     robots
         .iter()
@@ -291,8 +291,8 @@ fn tooltip(robots: &[TrayRobot]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use open_roomba_app::{PairedRobotView, RobotSnapshot};
-    use open_roomba_domain::Notice;
+    use open_robot_app::{PairedRobotView, RobotSnapshot};
+    use open_robot_domain::Notice;
 
     fn dashboard(link: LinkState, phase: &str) -> DashboardView {
         DashboardView {

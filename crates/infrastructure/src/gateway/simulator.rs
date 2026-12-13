@@ -9,11 +9,11 @@ use async_trait::async_trait;
 use bytes::BytesMut;
 use mqttbytes::QoS;
 use mqttbytes::v4::{self, ConnAck, ConnectReturnCode, Packet, PingResp, Publish};
-use open_roomba_app::{
+use open_robot_app::{
     AppError, CommandOutcome, CommandRequest, LinkState, LinkTrouble, RobotGatewayPort,
     RobotSnapshot, SettingChange, TrafficSource,
 };
-use open_roomba_domain::{MissionPhase, Robot, RobotCommand, RobotId, RobotPassword};
+use open_robot_domain::{MissionPhase, Robot, RobotCommand, RobotId, RobotPassword};
 use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, duplex};
 use tokio::sync::Mutex;

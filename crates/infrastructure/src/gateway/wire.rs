@@ -3,7 +3,7 @@ use std::time::Duration;
 use bytes::BytesMut;
 use mqttbytes::v4::{self, Connect, ConnectReturnCode, Login, Packet, Publish, Subscribe};
 use mqttbytes::{Error as CodecError, QoS};
-use open_roomba_app::AppError;
+use open_robot_app::AppError;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::timeout;
 

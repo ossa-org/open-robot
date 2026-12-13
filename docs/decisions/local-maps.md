@@ -44,4 +44,4 @@ The map starts empty and needs the app to be open while the robot drives. A run 
 
 A robot that does not know where it is leaves no map. On 13 December 2026 the i7 this was built on answered `"type": "unknown"` through a whole mapping run, which ended with error 1010. The app names that state instead of showing an empty floor. Whether a robot without internet access can finish saving a new map is not known.
 
-Room names the shadow does not carry stay as `Room {id}`. The official app remains the place that shows the smart map. The full survey is [Lokalna mapa Roomby](../../reports/Lokalna%20mapa%20Roomby.md).
+Room names the shadow does not carry stay as `Room {id}`. The official app remains the place that shows the smart map. The full survey is [what a Roomba shares about its map](../research/local-map/README.md).

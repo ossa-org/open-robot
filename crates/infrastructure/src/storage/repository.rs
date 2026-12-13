@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use async_trait::async_trait;
-use open_roomba_app::{AppError, RobotRepositoryPort};
-use open_roomba_domain::{Robot, RobotId};
+use open_robot_app::{AppError, RobotRepositoryPort};
+use open_robot_domain::{Robot, RobotId};
 use sea_orm::{
     ActiveValue, ConnectionTrait, Database, DatabaseConnection, EntityTrait, QueryOrder, Schema,
 };
@@ -149,8 +149,8 @@ fn map_robot(model: entity::Model) -> Result<Robot, AppError> {
 
 #[cfg(test)]
 mod tests {
-    use open_roomba_app::CredentialStorePort;
-    use open_roomba_domain::RobotPassword;
+    use open_robot_app::CredentialStorePort;
+    use open_robot_domain::RobotPassword;
 
     use super::*;
 

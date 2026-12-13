@@ -1,6 +1,6 @@
-# Open Roomba
+# Open Robot
 
-Open Roomba is a desktop app that finds a Roomba on the LAN, pairs with it, and drives it. The interface never opens a socket. Rust crates own the protocol and the database. Tauri is the composition root between them.
+Open Robot is a desktop app that finds a Roomba on the LAN, pairs with it, and drives it. The interface never opens a socket. Rust crates own the protocol and the database. Tauri is the composition root between them.
 
 ## Shape
 

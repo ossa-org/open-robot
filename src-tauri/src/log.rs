@@ -1,7 +1,7 @@
 use std::fmt::Debug;
 use std::sync::Arc;
 
-use open_roomba_infrastructure::SessionLog;
+use open_robot_infrastructure::SessionLog;
 use serde_json::{Map, Value, json};
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Subscriber};
@@ -18,7 +18,7 @@ pub fn start(log: Arc<SessionLog>) {
         .with_target(false)
         .compact()
         .with_filter(EnvFilter::from_default_env());
-    let file = AppEvents(log).with_filter(Targets::new().with_target("open_roomba", Level::INFO));
+    let file = AppEvents(log).with_filter(Targets::new().with_target("open_robot", Level::INFO));
     let _ = tracing_subscriber::registry()
         .with(console)
         .with(file)

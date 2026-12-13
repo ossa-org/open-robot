@@ -1,6 +1,6 @@
-# Open Roomba
+# Open Robot
 
-Open Roomba is a local desktop app for a Roomba on the LAN. The map of the system is [ARCHITECTURE.md](ARCHITECTURE.md).
+Open Robot is a local desktop app for a Roomba on the LAN. The map of the system is [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Map
 
@@ -20,13 +20,13 @@ Nested `AGENTS.md` files hold area rules and the closest one wins. This repo has
 ```bash
 pnpm install
 pnpm tauri dev
-cargo test -p open-roomba-domain -p open-roomba-app -p open-roomba-infrastructure
+cargo test -p open-robot-domain -p open-robot-app -p open-robot-infrastructure
 pnpm exec tsc --noEmit
 pnpm test
 pnpm licenses:check
 ```
 
-`pnpm tauri dev` runs the app with a reloading interface. `cargo run -p open-roomba` builds the interface, then runs it. The Rust test command is the gate for the crates. `pnpm exec tsc --noEmit` and `pnpm test` are the gate for the interface. `pnpm licenses:check` is the gate for a changed dependency.
+`pnpm tauri dev` runs the app with a reloading interface. `cargo run -p open-robot` builds the interface, then runs it. The Rust test command is the gate for the crates. `pnpm exec tsc --noEmit` and `pnpm test` are the gate for the interface. `pnpm licenses:check` is the gate for a changed dependency.
 
 ## Rules
 
@@ -50,7 +50,7 @@ pnpm licenses:check
 
 **Do not depend on one system.** The app is for macOS, Windows and Linux. A feature may look native on each, but it has to work on all three, so nothing is built on an engine only one of them has.
 
-**Ship everything inside the app.** A person installs Open Roomba and nothing else: no companion app, no helper program, no download on first use. A library compiled into the app is fine when its licence is on the list in `scripts/licenses.mjs`. After a dependency changes, run `pnpm licenses:update`.
+**Ship everything inside the app.** A person installs Open Robot and nothing else: no companion app, no helper program, no download on first use. A library compiled into the app is fine when its licence is on the list in `scripts/licenses.mjs`. After a dependency changes, run `pnpm licenses:update`.
 
 **Keep made-up data in `workbench`.** `src` does not import from it.
 

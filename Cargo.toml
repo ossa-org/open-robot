@@ -16,9 +16,9 @@ repository = "https://github.com/ossa-org/open-robot"
 publish = false
 
 [workspace.dependencies]
-open-roomba-domain = { path = "crates/domain" }
-open-roomba-app = { path = "crates/app" }
-open-roomba-infrastructure = { path = "crates/infrastructure" }
+open-robot-domain = { path = "crates/domain" }
+open-robot-app = { path = "crates/app" }
+open-robot-infrastructure = { path = "crates/infrastructure" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

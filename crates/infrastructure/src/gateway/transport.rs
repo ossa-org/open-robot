@@ -3,7 +3,7 @@ use std::net::Ipv4Addr;
 use std::pin::Pin;
 
 use async_trait::async_trait;
-use open_roomba_app::AppError;
+use open_robot_app::AppError;
 use openssl::ssl::Ssl;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::TcpStream;
