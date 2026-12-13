@@ -9,7 +9,7 @@ const UPSTAIRS = { id: "B", name: "Upstairs", model: "R675020", address: "192.16
 
 type Box = [left: number, bottom: number, right: number, top: number];
 
-const LIVING: Box = [-4200, 500, -300, 3700];
+const LIVING: Box = [-4200, 500, 140, 3700];
 const BEDROOM: Box = [600, 900, 3200, 5100];
 const STUDY: Box = [-3800, 4200, -1400, 6300];
 const SOFA: Box = [-3500, 1500, -2500, 2900];
@@ -87,7 +87,7 @@ const live: Run = {
   kind: "clean",
   mapId: "home",
   startedAt: 1797152400,
-  segments: [WAY_OUT, round(LIVING, 0), cover([-4200, 500, -300, 2460], [SOFA, TABLE])],
+  segments: [WAY_OUT, round(LIVING, 0), cover([-4200, 500, 140, 2460], [SOFA, TABLE])],
 };
 
 /** A robot that maps: along the walls of three rooms, round a table, and partly back again. */

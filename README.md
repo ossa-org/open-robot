@@ -15,7 +15,7 @@ Your Roomba, from your desktop. No account, no cloud.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.jpg">
-  <img src="docs/images/map-light.jpg" alt="The map: a model of a home with estimated walls, a heatmap of one cleaning run, and the robot on its base">
+  <img src="docs/images/map-light.jpg" alt="The map: a model of a home with estimated walls and furniture, the rooms with their size, a heatmap of one cleaning run, and the robot on its base">
 </picture>
 
 </div>
@@ -45,7 +45,7 @@ Rust does the talking and the storing. The interface is React and three.js in a 
 
 Open Robot records the robot's position while it drives and builds a model of the floor from it. The heatmap shows where it passed once and where it kept coming back. Turn the model, zoom in, or go back to an earlier run.
 
-The walls are an estimate. They are worked out from the drives, because the robot does not share its own room map locally. They can be switched off.
+The walls are an estimate. They are worked out from the drives, because the robot does not share its own room map locally. They can be switched off. Furniture that stands free is drawn as a low block, and goes by the latest run when it was moved.
 
 ### Follow a run as it happens
 
