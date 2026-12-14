@@ -27,6 +27,9 @@ pub fn describe(dashboard: &DashboardView, pictures: &Pictures) -> Thing {
         .view(format!("/?robot={id}"))
         .property("status", Property::status(), summary.status)
         .property("tone", Property::tone(), tone_of(summary.tone))
+        .widget("robot", robot(id))
+        .widget("cleanings", cleanings(id))
+        .widget("rooms", rooms(dashboard))
         .widget("map", map(id));
     if let Some(percent) = dashboard.battery_percent() {
         thing = thing.property("battery", Property::battery(), percent);
@@ -63,21 +66,72 @@ fn clean_room(dashboard: &DashboardView) -> Option<ActionSpec> {
     Some(ActionSpec::new("Clean a room").input(input).ready(is_ready))
 }
 
+fn robot(id: &str) -> WidgetSpec {
+    let sizes = [WidgetSize::Wide, WidgetSize::Small, WidgetSize::Mini];
+    WidgetSpec::new("Robot", format!("/?robot={id}&widget=robot"), &sizes)
+        .description("Battery, state and controls")
+        .interactive()
+}
+
+fn cleanings(id: &str) -> WidgetSpec {
+    let sizes = [WidgetSize::Wide, WidgetSize::Mini];
+    let view = format!("/?robot={id}&widget=cleanings");
+    WidgetSpec::new("Cleanings", view, &sizes)
+        .description("Cleaned floor, estimated from the driven path")
+        .interactive()
+}
+
+/// The names of the pictures are also in `src/widgets/roomIcons.ts`.
+const ROOM_PICTURES: [(&str, &str); 11] = [
+    ("auto", "Automatic"),
+    ("kitchen", "Kitchen"),
+    ("living", "Living room"),
+    ("bedroom", "Bedroom"),
+    ("bathroom", "Bathroom"),
+    ("dining", "Dining room"),
+    ("children", "Children’s room"),
+    ("office", "Office"),
+    ("laundry", "Laundry"),
+    ("other", "Other room"),
+    ("hidden", "Not shown"),
+];
+
+/// A person chooses the picture of each room, and which rooms are there.
+fn rooms(dashboard: &DashboardView) -> WidgetSpec {
+    let view = format!("/?robot={}&widget=rooms", dashboard.robot.id);
+    let known = &dashboard.snapshot.rooms;
+    let names: Vec<_> = known
+        .iter()
+        .map(|room| format!("room-{}", room.id))
+        .collect();
+    let fields = names.iter().zip(known).map(|(name, room)| {
+        let picture = Schema::named_choice(ROOM_PICTURES).titled(&room.name);
+        (name.as_str(), picture.default_to("auto"))
+    });
+    WidgetSpec::new("Rooms", view, &[WidgetSize::Wide])
+        .description("Tap a room to clean it")
+        .interactive()
+        .config(Schema::object(fields, &[]))
+}
+
 fn map(id: &str) -> WidgetSpec {
     let sizes = [WidgetSize::Large, WidgetSize::Wide, WidgetSize::Small];
     let look = Schema::named_choice([("model", "3D model"), ("plan", "2D plan")]);
     let shown = |title: &str| Schema::boolean().titled(title).default_to(true);
+    let hidden = |title: &str| Schema::boolean().titled(title).default_to(false);
     let config = Schema::object(
         [
             ("look", look.titled("Look").default_to("model")),
             ("walls", shown("Walls and rooms")),
+            ("names", hidden("Room names when wide")),
             ("drives", shown("Driven path")),
-            ("status", shown("Name and status")),
+            ("status", hidden("Name and status under the map")),
         ],
         &[],
     );
     WidgetSpec::new("Map", format!("/?robot={id}&widget=map"), &sizes)
         .description("Live position and driven path")
+        .interactive()
         .config(config)
 }
 
@@ -177,6 +231,10 @@ mod tests {
         let schema = clean.input.as_ref().expect("input");
         assert!(schema.check(&json!({ "room": "9" })).is_ok());
         assert!(schema.check(&json!({ "room": "8" })).is_err());
+        let config = thing.widgets["rooms"].config.as_ref().expect("config");
+        assert_eq!(config.0["properties"]["room-9"]["title"], "Hall");
+        assert!(config.check(&json!({ "room-9": "hidden" })).is_ok());
+        assert!(config.check(&json!({ "room-9": "cellar" })).is_err());
         assert!(!with(vec![RobotCommand::Pause]).actions[CLEAN_ROOM].ready);
         assert!(!with(vec![RobotCommand::Start, RobotCommand::Resume]).actions[CLEAN_ROOM].ready);
     }

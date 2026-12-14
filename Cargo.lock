@@ -2651,7 +2651,7 @@ dependencies = [
 
 [[package]]
 name = "open-robot"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "open-robot-api",
  "open-robot-app",
@@ -2671,7 +2671,7 @@ dependencies = [
 
 [[package]]
 name = "open-robot-api"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "open-home-documents",
  "open-robot-app",
@@ -2685,7 +2685,7 @@ dependencies = [
 
 [[package]]
 name = "open-robot-app"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "async-trait",
  "open-robot-domain",
@@ -2695,14 +2695,14 @@ dependencies = [
 
 [[package]]
 name = "open-robot-domain"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "open-robot-infrastructure"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "async-trait",
  "bytes",
@@ -2725,7 +2725,7 @@ dependencies = [
 
 [[package]]
 name = "open-robot-plugin"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "async-trait",
  "futures",

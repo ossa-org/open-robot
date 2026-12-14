@@ -42,6 +42,7 @@ src-tauri/*.so
 *.tsbuildinfo
 
 # Test / coverage
+test-results/
 coverage/
 .nyc_output/
 lcov.info

@@ -131,3 +131,60 @@ async fn a_robot_out_of_reach_says_so() {
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     assert!(words["message"].is_string());
 }
+
+#[tokio::test]
+async fn somebody_who_may_only_look_gets_nothing_to_press() {
+    let (portal, router) = start().await;
+    portal
+        .import(&archive(&[("A1", "Dusty")]).await)
+        .await
+        .expect("import");
+    let look = json!({ "command": "get_dashboard", "input": { "robotId": "A1" } });
+    let (status, board) = ask(&router, JAN, look).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(board["availableCommands"], json!([]));
+    assert_eq!(board["settings"], json!([]));
+    for (command, input) in [
+        ("get_traffic", json!({ "robotId": "A1", "after": 0 })),
+        ("get_diagnostics", json!({ "robotId": "A1" })),
+        ("get_dashboard", json!({ "robotId": "B2" })),
+        ("discover_robots", json!({})),
+    ] {
+        let request = json!({ "command": command, "input": input });
+        let (status, _) = ask(&router, JAN, request).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{command}");
+    }
+}
+
+#[tokio::test]
+async fn the_interface_is_told_who_may_add_and_what_changed() {
+    let (portal, router) = start().await;
+    portal
+        .import(&archive(&[("A1", "Dusty"), ("B2", "Upstairs")]).await)
+        .await
+        .expect("import");
+    let get = async |path: &str, caller: &str| {
+        let request = Request::get(path)
+            .header(Caller::HEADER, caller)
+            .body(Body::empty())
+            .expect("request");
+        router.clone().oneshot(request).await.expect("answer")
+    };
+    for (caller, adds) in [(ALA, true), (JAN, false)] {
+        let body = get("/api/me", caller).await.into_body();
+        let body = body.collect().await.expect("body").to_bytes();
+        let me: Value = serde_json::from_slice(&body).expect("me");
+        assert_eq!(me, json!({ "adds": adds }));
+    }
+
+    let mut events = get("/api/changes", JAN).await.into_body();
+    for id in ["B2", "A1"] {
+        let rename =
+            json!({ "command": "rename_robot", "input": { "robotId": id, "name": "Kurz" } });
+        assert_eq!(ask(&router, ALA, rename).await.0, StatusCode::OK);
+    }
+    let heard = tokio::time::timeout(std::time::Duration::from_secs(5), events.frame()).await;
+    let heard = heard.expect("in time").expect("a frame").expect("an event");
+    let words = String::from_utf8(heard.into_data().expect("data").to_vec()).expect("text");
+    assert_eq!(words.trim(), "data: A1");
+}

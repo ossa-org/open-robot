@@ -10,7 +10,8 @@ export type FileKind = { name: string; endings: string[] };
  * in a sentence. `ask` fails with an object that has a `code` and a `message`. `onRobotChanged` hears
  * the id of a robot, or null when any of them could have changed. `popupMenu` opens at the pointer.
  * `saveText` resolves to false when the person changed their mind, and so does `importAll`. Only a
- * desktop has a `menuBar` and moves its own data, the portal does both by itself.
+ * desktop has a `menuBar` and moves its own data, the portal does both by itself. Only
+ * the portal has `openRobot`, which goes from a widget to the whole page of its robot.
  */
 export type Host = {
   keeper: string;
@@ -20,6 +21,7 @@ export type Host = {
   popupMenu: (choices: MenuChoice[]) => void;
   confirm: (question: Question) => Promise<boolean>;
   saveText: (name: string, kind: FileKind, contents: string) => Promise<boolean>;
+  openRobot?: () => void;
   menuBar?: {
     onItem: (chosen: (id: string) => void) => () => void;
     exportAll: () => Promise<void>;

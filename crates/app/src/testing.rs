@@ -19,7 +19,7 @@ use crate::ports::{
 };
 use crate::services::AppServices;
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FakeNetworks {
     pub networks: Mutex<Vec<LocalNetwork>>,
 }
@@ -31,7 +31,7 @@ impl LocalNetworkPort for FakeNetworks {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FakeDiscovery {
     pub robots: Mutex<Vec<DiscoveredRobot>>,
 }
@@ -51,7 +51,7 @@ impl RobotDiscoveryPort for FakeDiscovery {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FakePairing {
     pub passwords: Mutex<HashMap<Ipv4Addr, RobotPassword>>,
     pub fail: Mutex<bool>,
@@ -74,7 +74,7 @@ impl PairingPort for FakePairing {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FakeRepository {
     pub robots: Mutex<HashMap<String, Robot>>,
 }
@@ -103,7 +103,7 @@ impl RobotRepositoryPort for FakeRepository {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FakeCredentials {
     pub passwords: Mutex<HashMap<String, RobotPassword>>,
 }
@@ -141,7 +141,7 @@ impl BackupPort for NoBackups {
     }
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct FakeFloors {
     pub runs: Mutex<HashMap<String, Vec<Run>>>,
     pub rooms: Mutex<HashMap<String, Vec<RoomTarget>>>,
@@ -221,6 +221,7 @@ impl FloorStorePort for FakeFloors {
 
 /// A robot that obeys, with one quirk of the real ones: `dock` does nothing
 /// while it is cleaning.
+#[derive(Debug)]
 pub struct FakeGateway {
     pub snapshots: Mutex<HashMap<String, RobotSnapshot>>,
     pub sent: Mutex<Vec<CommandRequest>>,
@@ -229,6 +230,7 @@ pub struct FakeGateway {
     pub changed: Mutex<Vec<SettingChange>>,
     pub walks: Mutex<HashMap<String, Vec<FloorPoint>>>,
     pub takes_version: Mutex<Option<String>>,
+    pub said: Mutex<Vec<TrafficEntry>>,
     walking: Mutex<Vec<FloorPoint>>,
     sender: broadcast::Sender<RobotId>,
 }
@@ -244,6 +246,7 @@ impl Default for FakeGateway {
             changed: Mutex::new(Vec::new()),
             walks: Mutex::default(),
             takes_version: Mutex::default(),
+            said: Mutex::default(),
             walking: Mutex::default(),
             sender,
         }
@@ -315,8 +318,9 @@ impl RobotGatewayPort for FakeGateway {
         }]
     }
 
-    async fn traffic(&self, _robot_id: &RobotId, _after: u64) -> Vec<TrafficEntry> {
-        Vec::new()
+    async fn traffic(&self, _robot_id: &RobotId, after: u64) -> Vec<TrafficEntry> {
+        let said = self.said.lock().await;
+        said.iter().filter(|one| one.seq > after).cloned().collect()
     }
 
     async fn change_setting(
@@ -375,6 +379,7 @@ impl RobotGatewayPort for FakeGateway {
     }
 }
 
+#[derive(Debug)]
 pub struct FakeBundle {
     pub networks: Arc<FakeNetworks>,
     pub discovery: Arc<FakeDiscovery>,
@@ -384,6 +389,12 @@ pub struct FakeBundle {
     pub floors: Arc<FakeFloors>,
     pub gateway: Arc<FakeGateway>,
     pub services: AppServices,
+}
+
+impl Default for FakeBundle {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl FakeBundle {

@@ -80,13 +80,13 @@ impl RobotDiscoveryPort for UdpRobotDiscovery {
 
         if found.is_empty() {
             let near = networks.iter().flat_map(|one| one.subnet.scan_targets());
-            for robot in sweep(&near.collect::<Vec<_>>()).await? {
+            for robot in sweep(&asked(near)).await? {
                 found.insert(robot.id.as_str().to_owned(), robot);
             }
         }
 
         if found.is_empty() && self.is_behind_router {
-            for robot in sweep(&home_addresses()).await? {
+            for robot in sweep(&asked(home_addresses())).await? {
                 found.insert(robot.id.as_str().to_owned(), robot);
             }
         }
@@ -103,12 +103,7 @@ impl RobotDiscoveryPort for UdpRobotDiscovery {
 
     /// Behind a router the robot names an address from its side, so the one that worked is kept.
     async fn probe(&self, address: Ipv4Addr) -> Result<Option<DiscoveredRobot>, AppError> {
-        for _ in 0..PROBES {
-            if let Some(robot) = probe_address(address).await {
-                return Ok(Some(DiscoveredRobot { address, ..robot }));
-            }
-        }
-        Ok(None)
+        Ok(probe(SocketAddrV4::new(address, DISCOVERY_PORT)).await)
     }
 }
 
@@ -179,6 +174,11 @@ async fn answers(
     robots
 }
 
+fn asked(addresses: impl IntoIterator<Item = Ipv4Addr>) -> Vec<SocketAddrV4> {
+    let target = |address| SocketAddrV4::new(address, DISCOVERY_PORT);
+    addresses.into_iter().map(target).collect()
+}
+
 fn home_addresses() -> Vec<Ipv4Addr> {
     HOMES
         .iter()
@@ -187,15 +187,14 @@ fn home_addresses() -> Vec<Ipv4Addr> {
 }
 
 /// Asks every address for itself. Addresses that nobody has are no errors.
-async fn sweep(targets: &[Ipv4Addr]) -> Result<Vec<DiscoveredRobot>, AppError> {
+async fn sweep(targets: &[SocketAddrV4]) -> Result<Vec<DiscoveredRobot>, AppError> {
     let socket = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0))
         .await
         .map_err(|error| AppError::Discovery(error.to_string()))?;
     let mut robots = Vec::new();
     for _ in 0..SWEEPS {
         for burst in targets.chunks(SWEEP_BURST) {
-            for address in burst {
-                let target = SocketAddrV4::new(*address, DISCOVERY_PORT);
+            for target in burst {
                 let _ = socket.send_to(DISCOVERY_PAYLOAD, target).await;
             }
             sleep(SWEEP_PAUSE).await;
@@ -206,11 +205,20 @@ async fn sweep(targets: &[Ipv4Addr]) -> Result<Vec<DiscoveredRobot>, AppError> {
     Ok(robots)
 }
 
-async fn probe_address(address: Ipv4Addr) -> Option<DiscoveredRobot> {
+async fn probe(target: SocketAddrV4) -> Option<DiscoveredRobot> {
+    for _ in 0..PROBES {
+        if let Some(robot) = probe_address(target).await {
+            let address = *target.ip();
+            return Some(DiscoveredRobot { address, ..robot });
+        }
+    }
+    None
+}
+
+async fn probe_address(target: SocketAddrV4) -> Option<DiscoveredRobot> {
     let socket = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0))
         .await
         .ok()?;
-    let target = SocketAddr::from(SocketAddrV4::new(address, DISCOVERY_PORT));
     socket.send_to(DISCOVERY_PAYLOAD, target).await.ok()?;
 
     let mut buffer = [0_u8; 2048];
@@ -312,5 +320,49 @@ mod tests {
     fn rejects_non_roomba_hosts() {
         let json = br#"{"hostname":"Printer-ABC","ip":"192.168.1.2"}"#;
         assert!(parse_discovery_message(json, DiscoveryMethod::Broadcast).is_none());
+    }
+
+    const ANSWER: &[u8] = br#"{"hostname":"iRobot-ABC123","ip":"192.168.1.2"}"#;
+
+    /// Something at an address that answers with each of the texts in turn.
+    async fn neighbour(answers: &'static [&'static [u8]]) -> SocketAddrV4 {
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("bind");
+        let SocketAddr::V4(address) = socket.local_addr().expect("address") else {
+            panic!("an IPv4 address");
+        };
+        tokio::spawn(async move {
+            let mut buffer = [0_u8; 64];
+            for answer in answers {
+                let (size, from) = socket.recv_from(&mut buffer).await.expect("question");
+                assert_eq!(&buffer[..size], DISCOVERY_PAYLOAD);
+                socket.send_to(answer, from).await.expect("answer");
+            }
+        });
+        address
+    }
+
+    #[tokio::test]
+    async fn a_robot_is_asked_again_until_it_answers() {
+        let address = neighbour(&[b"busy", ANSWER]).await;
+        assert!(probe_address(address).await.is_none());
+        let robot = probe_address(address).await.expect("robot");
+        assert_eq!(robot.id.as_str(), "ABC123");
+    }
+
+    #[tokio::test]
+    async fn an_address_that_worked_is_kept_over_the_one_the_robot_names() {
+        let address = neighbour(&[b"busy", ANSWER]).await;
+        let robot = probe(address).await.expect("robot");
+        assert_eq!(robot.address, Ipv4Addr::LOCALHOST);
+    }
+
+    #[tokio::test]
+    async fn every_address_is_asked_for_itself() {
+        let targets = [neighbour(&[ANSWER]).await, neighbour(&[b"busy"]).await];
+        let found = sweep(&targets).await.expect("sweep");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].discovery_method, DiscoveryMethod::LanScan);
     }
 }

@@ -166,6 +166,22 @@ mod tests {
     }
 
     #[test]
+    fn advice_is_given_only_for_a_fault_with_a_name() {
+        let faults: Vec<_> = (1..2_000).filter_map(Fault::from_code).collect();
+        let advised: Vec<_> = faults
+            .iter()
+            .filter(|fault| fault.advice().is_some())
+            .collect();
+        assert!(advised.len() > 20);
+        for fault in advised {
+            assert!(fault.description().is_some(), "{}", fault.code());
+        }
+        for text in faults.iter().filter_map(|fault| fault.description()) {
+            assert!(!text.is_empty() && !text.ends_with('.'), "{text}");
+        }
+    }
+
+    #[test]
     fn unknown_code_keeps_number_without_description() {
         let fault = Fault::from_code(999).expect("non-zero code");
         assert_eq!(fault.description(), None);

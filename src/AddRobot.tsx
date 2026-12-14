@@ -74,9 +74,10 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
     setError(null);
     try {
       const answered = await discoverRobots(address);
-      setFound(answered);
       if (answered.length === 0) {
         setError(t("No robot answered at this address."));
+      } else {
+        setFound(answered);
       }
     } catch (reason) {
       setError(errorMessage(reason));
@@ -129,30 +130,31 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
           <RobotPicture sku={null} mood={found ? "off" : "busy"} size={180} />
           <h2>{found ? t("No new robots found") : t("Looking for robots")}</h2>
           <p>{error ?? t("The robot and {{keeper}} have to be on the same network.", { keeper: t(host.keeper) })}</p>
-          {found ? (
-            <form
-              className="address"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void askAddress();
-              }}
-            >
-              <input
-                type="text"
-                className="search"
-                inputMode="decimal"
-                placeholder="192.168.1.20"
-                aria-label={t("Address of the robot")}
-                value={address}
-                onChange={(event) => setAddress(event.target.value)}
-              />
-              <button type="submit" className="push" disabled={isAsking || address.trim() === ""}>
-                {isAsking ? t("Connecting…") : t("Connect")}
-              </button>
-            </form>
-          ) : null}
         </>
       )}
+      {fresh.length > 0 && error ? <p>{error}</p> : null}
+      {found ? (
+        <form
+          className="address"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void askAddress();
+          }}
+        >
+          <input
+            type="text"
+            className="search"
+            inputMode="decimal"
+            placeholder="192.168.1.20"
+            aria-label={t("Address of the robot")}
+            value={address}
+            onChange={(event) => setAddress(event.target.value)}
+          />
+          <button type="submit" className="push" disabled={isAsking || address.trim() === ""}>
+            {isAsking ? t("Connecting…") : t("Connect")}
+          </button>
+        </form>
+      ) : null}
       <div className="dialog-actions">
         <button type="button" className="push" onClick={onClose}>
           {t("Cancel")}

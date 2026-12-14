@@ -124,6 +124,7 @@ export const host: Host = {
     return answer.ok && ((await answer.json()) as { adds: boolean }).adds;
   },
   popupMenu,
+  openRobot: () => window.parent.postMessage({ openHome: 1, open: true }, "*"),
   confirm,
   saveText: async (name, { endings }, contents) => {
     saveText(name, endings[0], contents);

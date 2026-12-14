@@ -139,7 +139,12 @@ const docked: Dashboard = {
   pose: { x: 0, y: 0, heading: 0 },
   run: null,
   mapId: "home",
-  rooms: [{ id: "5", name: "Kitchen" }],
+  rooms: [
+    { id: "5", name: "Kitchen" },
+    { id: "7", name: "Living room" },
+    { id: "8", name: "Bedroom" },
+    { id: "9", name: "Bathroom" },
+  ],
   supplies: [{ id: "bag", label: "ok" }],
   trouble: null,
   survey: null,
