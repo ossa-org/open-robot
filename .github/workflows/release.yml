@@ -105,7 +105,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           mkdir installers
-          find "target/$TARGET/release/bundle" -type f \( -name '*.dmg' -o -name '*-setup.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0 |
+          find "target/$TARGET/release/bundle" -type f ! -name 'linuxdeploy*' \( -name '*.dmg' -o -name '*-setup.exe' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' \) -print0 |
             while IFS= read -r -d '' file; do
               name=$(basename "$file")
               cp "$file" "installers/${name// /-}"
@@ -144,8 +144,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  draft:
-    name: Draft the release
+  publish:
+    name: Publish the release
     needs: [build, plugin]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -170,10 +170,10 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: installers/*
-      - name: Draft the release
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          options=(--repo "$GITHUB_REPOSITORY" --title "Open Robot ${GITHUB_REF_NAME#v}" --draft --generate-notes --verify-tag)
+          options=(--repo "$GITHUB_REPOSITORY" --title "Open Robot ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag)
           case "$GITHUB_REF_NAME" in *-*) options+=(--prerelease) ;; esac
           gh release create "$GITHUB_REF_NAME" installers/* "${options[@]}"
