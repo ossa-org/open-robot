@@ -28,7 +28,7 @@ RUN case "$TARGETARCH" in \
     && apt-get update \
     && apt-get install -y --no-install-recommends make perl \
     && if [ "$BUILDARCH" != "$TARGETARCH" ]; then \
-        apt-get install -y --no-install-recommends "crossbuild-essential-$debian" \
+        apt-get install -y --no-install-recommends "gcc-$(echo "$gcc" | tr _ -)" "libc6-dev-$debian-cross" \
         && printf '[target.%s]\nlinker = "%s-gcc"\n' "$rust" "$gcc" >> .cargo/config.toml; \
     fi
 COPY Cargo.toml Cargo.lock ./
