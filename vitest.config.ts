@@ -15,9 +15,9 @@ export default mergeConfig(
         exclude: ["src/**/*.test.{ts,tsx}", "src/testing/**", "src/**/*.d.ts"],
         reporter: ["text", "html", "lcov"],
         thresholds: {
-          lines: 53,
-          functions: 55,
-          branches: 48,
+          lines: 59,
+          functions: 62,
+          branches: 56,
           "src/host/portal.ts": { lines: 100, functions: 100, branches: 85 },
           "src/AddRobot.tsx": { lines: 100, functions: 100, branches: 95 },
         },

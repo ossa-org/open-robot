@@ -739,6 +739,7 @@ button {
 }
 
 .welcome {
+  position: relative;
   display: grid;
   flex: 1;
   place-content: center;

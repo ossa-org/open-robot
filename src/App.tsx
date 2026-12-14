@@ -448,6 +448,11 @@ export function App() {
             ) : (
               <p>{t("No robots shared with you")}</p>
             )}
+            {message ? (
+              <div className="notice" data-level={message.level} role="status">
+                <strong>{message.title}</strong>
+              </div>
+            ) : null}
           </section>
         ) : null}
         {selected && detailsOpen ? (
