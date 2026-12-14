@@ -7,6 +7,7 @@ import { modelName } from "./robot/looks";
 import { RobotPicture } from "./robot/RobotPicture";
 import { choiceName, isSwitch, settingName } from "./settings";
 import type { Dashboard, PairedRobot, ReportedField, Setting } from "./types";
+import { t } from "./words";
 
 const REFRESH_MS = 2000;
 const SUPPLIES: Record<string, string> = {
@@ -64,11 +65,11 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
 
   const sku = dashboard?.modelSku ?? robot.model;
   const facts = [
-    ["Model", modelName(sku)],
-    ["Number", sku],
-    ["Address", robot.address],
-    ...(dashboard?.supplies ?? []).map((item) => [SUPPLIES[item.id] ?? item.id, item.label]),
-    ["Software", dashboard?.softwareVersion?.split("+").slice(0, 2).join(" ")],
+    [t("Model"), modelName(sku)],
+    [t("Number"), sku],
+    [t("Address"), robot.address],
+    ...(dashboard?.supplies ?? []).map((item) => [t(SUPPLIES[item.id] ?? item.id), item.label]),
+    [t("Software"), dashboard?.softwareVersion?.split("+").slice(0, 2).join(" ")],
   ].filter(([, value]) => value);
   const searching = filter.trim() !== "";
   const groups = groupFields(fields, filter);
@@ -85,9 +86,9 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
   };
 
   return (
-    <aside className="details" aria-label="Details" data-tauri-drag-region>
+    <aside className="details" aria-label={t("Details")} data-tauri-drag-region>
       {tabs.length > 1 ? (
-        <div className="tabs" role="tablist" aria-label="Details" onKeyDown={moveTab}>
+        <div className="tabs" role="tablist" aria-label={t("Details")} onKeyDown={moveTab}>
           {tabs.map((name) => (
             <button
               key={name}
@@ -99,7 +100,7 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
               tabIndex={name === tab ? 0 : -1}
               onClick={() => setTab(name)}
             >
-              {name}
+              {t(name)}
             </button>
           ))}
         </div>
@@ -136,7 +137,7 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
           counters.length > 0 ? (
             <Facts rows={counters} />
           ) : (
-            <p className="details-empty">{error ?? "No data yet"}</p>
+            <p className="details-empty">{error ?? t("No data yet")}</p>
           )
         ) : null}
         {tab === "Data" ? (
@@ -144,8 +145,8 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
             <input
               type="search"
               className="search"
-              placeholder="Filter"
-              aria-label="Filter reported data"
+              placeholder={t("Filter")}
+              aria-label={t("Filter reported data")}
               value={filter}
               spellCheck={false}
               onChange={(event) => setFilter(event.target.value)}
@@ -154,14 +155,14 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
               <details key={`${group.name}-${searching}`} className="group" open={searching}>
                 <summary>
                   <ChevronRight size={14} aria-hidden />
-                  <span>{group.name}</span>
+                  <span>{t(group.name)}</span>
                   <span className="group-count">{group.fields.length}</span>
                 </summary>
                 <dl className="fields">
                   {group.fields.map((field) => (
                     <div key={field.path}>
                       <dt>{field.path}</dt>
-                      <dd>{field.value || "empty"}</dd>
+                      <dd>{field.value || t("empty")}</dd>
                     </div>
                   ))}
                 </dl>
@@ -169,7 +170,7 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
             ))}
             {groups.length === 0 ? (
               <p className="details-empty">
-                {error ?? (searching ? "No match" : "No data yet")}
+                {error ?? (searching ? t("No match") : t("No data yet"))}
               </p>
             ) : null}
           </>
@@ -192,7 +193,7 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
   };
   return (
     <label>
-      <span>Name</span>
+      <span>{t("Name")}</span>
       <input
         type="text"
         value={draft}
@@ -228,7 +229,7 @@ function Settings({ robotId, settings, online }: SettingsProps) {
     setProblem(null);
     try {
       if (!(await changeSetting(robotId, setting.id, value))) {
-        setProblem(`The robot didn’t change “${settingName(setting.id)}”`);
+        setProblem(t("The robot didn’t change “{{setting}}”", { setting: settingName(setting.id) }));
       }
     } catch (reason) {
       setProblem(errorMessage(reason));
@@ -239,7 +240,7 @@ function Settings({ robotId, settings, online }: SettingsProps) {
 
   if (settings.length === 0) {
     return (
-      <p className="details-empty">{online ? "Nothing to change" : "Not connected"}</p>
+      <p className="details-empty">{online ? t("Nothing to change") : t("Not connected")}</p>
     );
   }
   return (

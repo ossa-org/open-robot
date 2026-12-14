@@ -1,6 +1,6 @@
-export type MenuChoice = { text: string; action: () => void };
+export type MenuChoice = { text: string; action: () => void; isDanger?: boolean };
 
-export type Question = { title: string; text: string; action: string };
+export type Question = { title: string; text: string; action: string; isDanger?: boolean };
 
 /** A kind of file, with the endings its name can have. The first one is used for a new file. */
 export type FileKind = { name: string; endings: string[] };

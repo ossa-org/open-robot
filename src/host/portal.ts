@@ -1,4 +1,5 @@
 import type { Host, MenuChoice, Question } from ".";
+import { t } from "../words";
 
 const EDGE = 8;
 const pointer = { x: 0, y: 0 };
@@ -17,14 +18,14 @@ async function ask<T>(command: string, input?: object): Promise<T> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ command, input }),
   }).catch(() => {
-    throw { code: "away", message: "Open Home doesn’t answer" };
+    throw { code: "away", message: t("Open Home doesn’t answer") };
   });
   if (answer.ok) {
     return (await answer.json()) as T;
   }
   throw await answer.json().catch(() => ({
     code: "other",
-    message: answer.status === 401 ? "Open this page again to go on" : "Something went wrong",
+    message: answer.status === 401 ? t("Open this page again to go on") : t("Something went wrong"),
   }));
 }
 
@@ -44,11 +45,12 @@ function popupMenu(choices: MenuChoice[]) {
   menu.className = "menu";
   menu.popover = "auto";
   menu.role = "menu";
-  const items = choices.map(({ text, action }) => {
+  const items = choices.map(({ text, action, isDanger }) => {
     const item = document.createElement("button");
     item.type = "button";
     item.role = "menuitem";
     item.textContent = text;
+    item.classList.toggle("danger", isDanger ?? false);
     item.addEventListener("click", () => {
       menu.hidePopover();
       action();
@@ -74,7 +76,7 @@ function popupMenu(choices: MenuChoice[]) {
   items[0].focus();
 }
 
-function confirm({ title, text, action }: Question): Promise<boolean> {
+function confirm({ title, text, action, isDanger }: Question): Promise<boolean> {
   const dialog = document.createElement("dialog");
   dialog.className = "dialog";
   const body = document.createElement("form");
@@ -91,7 +93,7 @@ function confirm({ title, text, action }: Question): Promise<boolean> {
     Object.assign(made, { textContent: label, className, value });
     return made;
   };
-  actions.append(button("Cancel", "push", ""), button(action, "push push-main", "yes"));
+  actions.append(button(t("Cancel"), "push", ""), button(action, isDanger ? "push push-danger" : "push push-main", "yes"));
   body.append(heading, words, actions);
   dialog.append(body);
   document.body.append(dialog);

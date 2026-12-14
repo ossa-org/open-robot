@@ -22,6 +22,7 @@
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "tsc --noEmit && vite build",
     "build:plugin": "tsc --noEmit && vite build --config vite.plugin.config.ts",
+    "package:plugin": "docker buildx build --file crates/plugin/Dockerfile --output type=local,dest=package .",
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",

@@ -6,6 +6,7 @@ import { NO_LAYOUT, type Layout } from "./layout";
 import { mood, motion, robotName, runsOnMap, statusText, tone } from "./model";
 import { lookOf } from "./robot/looks";
 import type { Dashboard, Run } from "./types";
+import { t } from "./words";
 
 const INSET = { top: 14, bottom: 14, side: 14 };
 const STATUS_INSET = { ...INSET, bottom: 56 };
@@ -71,7 +72,7 @@ export function MapWidget({ robotId, config, isSmall }: { robotId: string; confi
         />
       ) : dashboard ? (
         <div className="welcome">
-          <p>No map yet</p>
+          <p>{t("No map yet")}</p>
         </div>
       ) : null}
       {status && dashboard ? (

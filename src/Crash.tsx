@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { reportProblem } from "./api";
+import { t } from "./words";
 
 /** Replaces a broken screen with a way back. */
 export class Crash extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -20,13 +21,13 @@ export class Crash extends Component<{ children: ReactNode }, { failed: boolean 
     return (
       <main className="content">
         <section className="welcome" data-tauri-drag-region>
-          <p>Something in this window broke.</p>
+          <p>{t("Something in this window broke.")}</p>
           <button
             type="button"
             className="push push-main"
             onClick={() => window.location.reload()}
           >
-            Reload
+            {t("Reload")}
           </button>
         </section>
       </main>

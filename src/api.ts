@@ -9,6 +9,7 @@ import type {
   ReportedField,
   Run,
 } from "./types";
+import { t } from "./words";
 
 export const listRobots = () => host.ask<PairedRobot[]>("list_robots");
 
@@ -70,10 +71,10 @@ export function errorCode(error: unknown): string | null {
 
 export function errorMessage(error: unknown): string {
   if (typeof error === "string") {
-    return error;
+    return t(error);
   }
   if (error && typeof error === "object" && "message" in error) {
-    return String(error.message);
+    return t(String(error.message));
   }
-  return "Something went wrong";
+  return t("Something went wrong");
 }

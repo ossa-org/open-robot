@@ -1,4 +1,5 @@
 import type { ReportedField } from "./types";
+import { locale, t } from "./words";
 
 export type FieldGroup = { name: string; fields: ReportedField[] };
 
@@ -56,6 +57,6 @@ export function history(fields: ReportedField[]): [string, string][] {
     ["Battery charges", count("bbchg3.nLithChrg", "bbchg3.nNimhChrg", "batInfo.cCount")],
   ];
   return rows.flatMap(([name, value, unit = ""]) =>
-    value === null ? [] : [[name, `${value.toLocaleString("en")}${unit}`] as [string, string]],
+    value === null ? [] : [[t(name), `${value.toLocaleString(locale() ?? "en")}${unit}`] as [string, string]],
   );
 }

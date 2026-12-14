@@ -4,6 +4,7 @@
 !crates
 !src
 !src-tauri/Cargo.toml
+!src-tauri/icons/logo.svg
 !src-tauri/src
 !index.html
 !package.json

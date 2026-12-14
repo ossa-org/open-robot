@@ -3,6 +3,7 @@ import { useMemo, useState, type Ref } from "react";
 import { namesOf, numbersOf, type Layout } from "./layout";
 import { RenameField } from "./RenameField";
 import type { Room } from "./rooms";
+import { t } from "./words";
 
 type RoomLabelsProps = {
   ref: Ref<HTMLDivElement>;
@@ -30,7 +31,7 @@ export function RoomLabels({ ref, rooms, layout, fixed, drawn, cleanable, onClea
         <div key={at} className="room-label">
           {naming === at ? (
             <RenameField
-              label="Room name"
+              label={t("Room name")}
               name={names[at] ?? ""}
               onDone={(name) => {
                 setNaming(null);
@@ -49,11 +50,11 @@ export function RoomLabels({ ref, rooms, layout, fixed, drawn, cleanable, onClea
                   ...numbers[at]
                     .filter((number) => cleanable.includes(number))
                     .slice(0, 1)
-                    .map((number) => ({ text: "Clean This Room", action: () => onClean(number) })),
-                  { text: names[at] ? "Rename…" : "Name…", action: () => setNaming(at) },
-                  { text: "Divide…", action: onDivide },
+                    .map((number) => ({ text: t("Clean This Room"), action: () => onClean(number) })),
+                  { text: names[at] ? t("Rename…") : t("Name…"), action: () => setNaming(at) },
+                  { text: t("Divide…"), action: onDivide },
                   ...room.next.map((other) => ({
-                    text: `Join with ${textOf(other)}`,
+                    text: t("Join with {{room}}", { room: textOf(other) }),
                     action: () => onJoin(room, rooms[other]),
                   })),
                 ])

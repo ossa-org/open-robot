@@ -7,7 +7,7 @@ use open_robot_app::{AppError, RobotDiscoveryPort};
 use open_robot_domain::{DiscoveredRobot, DiscoveryMethod, LocalNetwork, RobotId};
 use serde::Deserialize;
 use tokio::net::UdpSocket;
-use tokio::time::{Instant, timeout};
+use tokio::time::{Instant, sleep, timeout, timeout_at};
 
 const DISCOVERY_PORT: u16 = 5678;
 const DISCOVERY_PAYLOAD: &[u8] = b"irobotmcs";
@@ -15,10 +15,48 @@ const BROADCAST_WINDOW: Duration = Duration::from_secs(5);
 const BROADCAST_EVERY: Duration = Duration::from_secs(1);
 const DIRECT_PROBE_TIMEOUT: Duration = Duration::from_millis(350);
 const PROBES: usize = 4;
-const LAN_SCAN_CONCURRENCY: usize = 64;
+const SWEEPS: usize = 2;
+const SWEEP_WAIT: Duration = Duration::from_millis(1500);
+const SWEEP_BURST: usize = 64;
+const SWEEP_PAUSE: Duration = Duration::from_millis(5);
+const RECOVER: Duration = Duration::from_millis(1);
 
-#[derive(Debug, Clone, Copy)]
-pub struct UdpRobotDiscovery;
+/// The networks that home routers come with.
+const HOMES: [[u8; 3]; 17] = [
+    [192, 168, 0],
+    [192, 168, 1],
+    [192, 168, 2],
+    [192, 168, 3],
+    [192, 168, 4],
+    [192, 168, 8],
+    [192, 168, 10],
+    [192, 168, 18],
+    [192, 168, 31],
+    [192, 168, 50],
+    [192, 168, 68],
+    [192, 168, 86],
+    [192, 168, 88],
+    [192, 168, 100],
+    [192, 168, 178],
+    [10, 0, 0],
+    [10, 0, 1],
+];
+
+/// Finds robots by asking for them on the network.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct UdpRobotDiscovery {
+    is_behind_router: bool,
+}
+
+impl UdpRobotDiscovery {
+    /// For a container. Its own network is not the one of the home and broadcasts stay inside, but
+    /// a robot that is asked by its address answers. So the usual networks of a home are asked too.
+    pub fn behind_router() -> Self {
+        Self {
+            is_behind_router: true,
+        }
+    }
+}
 
 #[derive(Debug, Deserialize)]
 struct DiscoveryPayload {
@@ -41,7 +79,14 @@ impl RobotDiscoveryPort for UdpRobotDiscovery {
         }
 
         if found.is_empty() {
-            for robot in lan_scan_discovery(networks).await? {
+            let near = networks.iter().flat_map(|one| one.subnet.scan_targets());
+            for robot in sweep(&near.collect::<Vec<_>>()).await? {
+                found.insert(robot.id.as_str().to_owned(), robot);
+            }
+        }
+
+        if found.is_empty() && self.is_behind_router {
+            for robot in sweep(&home_addresses()).await? {
                 found.insert(robot.id.as_str().to_owned(), robot);
             }
         }
@@ -99,62 +144,65 @@ async fn broadcast_discovery(networks: &[LocalNetwork]) -> Result<Vec<Discovered
         )));
     }
 
-    let deadline = Instant::now() + BROADCAST_WINDOW;
-    let mut next_shout = Instant::now();
     let mut silenced = HashSet::new();
     let mut robots = Vec::new();
-    let mut buffer = [0_u8; 2048];
-
+    let deadline = Instant::now() + BROADCAST_WINDOW;
     while Instant::now() < deadline {
-        if Instant::now() >= next_shout {
-            next_shout += BROADCAST_EVERY;
-            for target in &targets {
-                if let Err(error) = socket.send_to(DISCOVERY_PAYLOAD, target).await
-                    && silenced.insert(*target)
-                {
-                    tracing::warn!(%target, %error, "scan broadcast was not sent");
-                }
+        let next_shout = deadline.min(Instant::now() + BROADCAST_EVERY);
+        for target in &targets {
+            if let Err(error) = socket.send_to(DISCOVERY_PAYLOAD, target).await
+                && silenced.insert(*target)
+            {
+                tracing::warn!(%target, %error, "scan broadcast was not sent");
             }
         }
-        let remaining = deadline
-            .min(next_shout)
-            .saturating_duration_since(Instant::now());
-        match timeout(remaining, socket.recv_from(&mut buffer)).await {
-            Ok(Ok((size, _))) => {
-                if let Some(robot) =
-                    parse_discovery_message(&buffer[..size], DiscoveryMethod::Broadcast)
-                {
-                    robots.push(robot);
-                }
-            }
-            Ok(Err(error)) => return Err(AppError::Discovery(error.to_string())),
-            Err(_) => {}
-        }
+        robots.extend(answers(&socket, next_shout, DiscoveryMethod::Broadcast).await);
     }
-
     Ok(robots)
 }
 
-async fn lan_scan_discovery(networks: &[LocalNetwork]) -> Result<Vec<DiscoveredRobot>, AppError> {
-    let mut targets = Vec::new();
-    for network in networks {
-        targets.extend(network.subnet.scan_targets());
-    }
-
+/// The robots that answer until a moment. A machine that refuses to be asked is an error on some
+/// systems and says nothing about the others.
+async fn answers(
+    socket: &UdpSocket,
+    until: Instant,
+    method: DiscoveryMethod,
+) -> Vec<DiscoveredRobot> {
     let mut robots = Vec::new();
-    for chunk in targets.chunks(LAN_SCAN_CONCURRENCY) {
-        let mut joins = Vec::with_capacity(chunk.len());
-        for address in chunk {
-            let address = *address;
-            joins.push(tokio::spawn(async move { probe_address(address).await }));
-        }
-        for join in joins {
-            if let Ok(Some(robot)) = join.await {
-                robots.push(robot);
-            }
+    let mut buffer = [0_u8; 2048];
+    while let Ok(received) = timeout_at(until, socket.recv_from(&mut buffer)).await {
+        match received {
+            Ok((size, _)) => robots.extend(parse_discovery_message(&buffer[..size], method)),
+            Err(_) => sleep(RECOVER).await,
         }
     }
+    robots
+}
 
+fn home_addresses() -> Vec<Ipv4Addr> {
+    HOMES
+        .iter()
+        .flat_map(|[a, b, c]| (1..=254).map(move |last| Ipv4Addr::new(*a, *b, *c, last)))
+        .collect()
+}
+
+/// Asks every address for itself. Addresses that nobody has are no errors.
+async fn sweep(targets: &[Ipv4Addr]) -> Result<Vec<DiscoveredRobot>, AppError> {
+    let socket = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0))
+        .await
+        .map_err(|error| AppError::Discovery(error.to_string()))?;
+    let mut robots = Vec::new();
+    for _ in 0..SWEEPS {
+        for burst in targets.chunks(SWEEP_BURST) {
+            for address in burst {
+                let target = SocketAddrV4::new(*address, DISCOVERY_PORT);
+                let _ = socket.send_to(DISCOVERY_PAYLOAD, target).await;
+            }
+            sleep(SWEEP_PAUSE).await;
+        }
+        let until = Instant::now() + SWEEP_WAIT;
+        robots.extend(answers(&socket, until, DiscoveryMethod::LanScan).await);
+    }
     Ok(robots)
 }
 
@@ -231,6 +279,33 @@ mod tests {
     #[test]
     fn our_own_broadcast_is_not_a_robot() {
         assert!(parse_discovery_message(DISCOVERY_PAYLOAD, DiscoveryMethod::Broadcast).is_none());
+    }
+
+    #[test]
+    fn only_private_addresses_are_asked_beyond_a_router() {
+        let addresses = home_addresses();
+        assert_eq!(addresses.len(), HOMES.len() * 254);
+        assert!(addresses.iter().all(Ipv4Addr::is_private));
+    }
+
+    #[tokio::test]
+    async fn somebody_who_does_not_speak_like_a_robot_is_left_out() {
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("bind");
+        let robot = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0))
+            .await
+            .expect("bind");
+        let address = socket.local_addr().expect("address");
+        let answer = br#"{"hostname":"iRobot-ABC123","ip":"192.168.1.2"}"#;
+        robot.send_to(b"hello", address).await.expect("send");
+        robot.send_to(answer, address).await.expect("send");
+
+        let until = Instant::now() + Duration::from_millis(200);
+        let found = answers(&socket, until, DiscoveryMethod::LanScan).await;
+
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].address, Ipv4Addr::new(192, 168, 1, 2));
     }
 
     #[test]

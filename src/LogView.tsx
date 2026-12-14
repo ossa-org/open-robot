@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Copy, Download, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { errorMessage, getTraffic } from "./api";
 import { filterRows, KINDS, pretty, toJsonLines, toLines, toRow, type Kind, type Row } from "./traffic";
+import { t } from "./words";
 
 const REFRESH_MS = 400;
 const ROW_HEIGHT = 26;
@@ -132,7 +133,7 @@ export function LogView({ robotId }: { robotId: string }) {
   async function copy() {
     if (taken.length > 0) {
       await writeClipboard(toLines(taken));
-      setNote(`Copied ${taken.length}`);
+      setNote(t("Copied {{count}}", { count: taken.length }));
     }
   }
 
@@ -141,7 +142,7 @@ export function LogView({ robotId }: { robotId: string }) {
     const contents = toJsonLines(taken);
     await host
       .saveText(`Open Robot ${stamp}`, { name: "Log", endings: ["jsonl"] }, contents)
-      .then((isSaved) => isSaved && setNote("Saved"))
+      .then((isSaved) => isSaved && setNote(t("Saved")))
       .catch((reason) => setNote(errorMessage(reason)));
   }
 
@@ -168,7 +169,7 @@ export function LogView({ robotId }: { robotId: string }) {
     event.preventDefault();
   }
 
-  const what = chosen.length > 0 ? `${chosen.length} selected` : "all shown";
+  const what = chosen.length > 0 ? t("{{count}} selected", { count: chosen.length }) : t("all shown");
   return (
     <section className="log" aria-label="Log">
       <div className="log-bar">
@@ -176,16 +177,18 @@ export function LogView({ robotId }: { robotId: string }) {
           <button
             type="button"
             className="tool"
-            title={following ? "Pause" : "Follow the newest"}
-            aria-label={following ? "Pause" : "Follow the newest"}
+            title={following ? t("Pause") : t("Follow the newest")}
+            aria-label={following ? t("Pause") : t("Follow the newest")}
             aria-pressed={!following}
             onClick={following ? pause : follow}
           >
             {following ? <Pause size={16} strokeWidth={1.75} /> : <Play size={16} strokeWidth={1.75} />}
           </button>
-          <select aria-label="Show" value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
+          <select aria-label={t("Show")} value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
             {KINDS.map((name) => (
-              <option key={name}>{name}</option>
+              <option key={name} value={name}>
+                {t(name)}
+              </option>
             ))}
           </select>
         </div>
@@ -193,22 +196,22 @@ export function LogView({ robotId }: { robotId: string }) {
           <input
             type="search"
             className="search"
-            placeholder="Filter"
-            aria-label="Filter the log"
+            placeholder={t("Filter")}
+            aria-label={t("Filter the log")}
             value={query}
             spellCheck={false}
             onChange={(event) => setQuery(event.target.value)}
           />
           <span className="log-note" role="status">
-            {note ?? (chosen.length > 1 ? `${chosen.length} selected` : null)}
+            {note ?? (chosen.length > 1 ? t("{{count}} selected", { count: chosen.length }) : null)}
           </span>
         </div>
         <div>
           <button
             type="button"
             className="tool"
-            title={`Copy ${what}`}
-            aria-label={`Copy ${what}`}
+            title={t("Copy {{what}}", { what })}
+            aria-label={t("Copy {{what}}", { what })}
             disabled={taken.length === 0}
             onClick={() => void copy()}
           >
@@ -217,8 +220,8 @@ export function LogView({ robotId }: { robotId: string }) {
           <button
             type="button"
             className="tool"
-            title={`Export ${what}`}
-            aria-label={`Export ${what}`}
+            title={t("Export {{what}}", { what })}
+            aria-label={t("Export {{what}}", { what })}
             disabled={taken.length === 0}
             onClick={() => void save()}
           >
@@ -232,7 +235,7 @@ export function LogView({ robotId }: { robotId: string }) {
           ref={list}
           className="log-list"
           role="listbox"
-          aria-label="Messages"
+          aria-label={t("Messages")}
           aria-multiselectable="true"
           tabIndex={0}
           onKeyDown={onKeyDown}
@@ -260,7 +263,7 @@ export function LogView({ robotId }: { robotId: string }) {
                 >
                   <time>{row.time}</time>
                   <Direction source={row.source} />
-                  <span>{row.name}</span>
+                  <span>{t(row.name)}</span>
                   <span>{row.summary}</span>
                 </div>
               ))}
@@ -268,7 +271,7 @@ export function LogView({ robotId }: { robotId: string }) {
           </div>
         </div>
         {shown.length === 0 ? (
-          <p className="log-empty">{rows.length === 0 ? "No messages yet" : "No match"}</p>
+          <p className="log-empty">{rows.length === 0 ? t("No messages yet") : t("No match")}</p>
         ) : null}
         {fresh > 0 ? (
           <button type="button" className="push log-fresh" onClick={follow}>
@@ -289,12 +292,12 @@ export function LogView({ robotId }: { robotId: string }) {
 
 function Direction({ source }: { source: Row["source"] }) {
   if (source === "session") {
-    return <i aria-label="Session" />;
+    return <i aria-label={t("Session")} />;
   }
   return source === "sent" ? (
-    <ArrowUp size={13} strokeWidth={2} aria-label="Sent" />
+    <ArrowUp size={13} strokeWidth={2} aria-label={t("Sent")} />
   ) : (
-    <ArrowDown size={13} strokeWidth={2} aria-label="Received" />
+    <ArrowDown size={13} strokeWidth={2} aria-label={t("Received")} />
   );
 }
 

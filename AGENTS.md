@@ -26,10 +26,10 @@ cargo test -p open-robot-domain -p open-robot-app -p open-robot-infrastructure
 pnpm exec tsc --noEmit
 pnpm test
 pnpm licenses:check
-docker build -f crates/plugin/Dockerfile --output type=local,dest=package .
+pnpm package:plugin
 ```
 
-`pnpm tauri dev` runs the app with a reloading interface. `cargo run -p open-robot` builds the interface, then runs it. The Rust test command is the gate for the crates. `pnpm exec tsc --noEmit` and `pnpm test` are the gate for the interface. `pnpm licenses:check` is the gate for a changed dependency. The last command builds the package for Open Home.
+`pnpm tauri dev` runs the app with a reloading interface. `cargo run -p open-robot` builds the interface, then runs it. The Rust test command is the gate for the crates. `pnpm exec tsc --noEmit` and `pnpm test` are the gate for the interface. `pnpm licenses:check` is the gate for a changed dependency. `pnpm package:plugin` builds the package for Open Home into `package`.
 
 ## Rules
 
@@ -49,7 +49,7 @@ docker build -f crates/plugin/Dockerfile --output type=local,dest=package .
 
 **Read abilities from the robot's reports.** Do not branch on a model name. The one exception is `src/robot/looks.ts`, which picks a drawing and a display name and nothing else.
 
-**Keep the interface grey and symmetric.** Colour is `--ink` on `--paper`, plus `--signal` for a problem. The mark of a status may also be `--energy` (green, ready or charging) or `--active` (blue, at work), and the moving dots under a charging robot are green. Beyond that only the robots have colours of their own. Every screen is centred: a control on the left has one on the right, and the main one is in the middle. The heatmap on the map is the one scale with more hues, `--heat-1` to `--heat-4`, and it is used nowhere else. Nothing sits in a corner alone: the map has its tools in two equal columns at the sides, and the views, the run with its legend and the controls in the middle.
+**Keep the interface grey and symmetric.** Colour is `--ink` on `--paper`, plus `--signal` for a problem and `--danger` for what removes something. The mark of a status may also be `--energy` (green, ready or charging) or `--active` (blue, at work), and the moving dots under a charging robot are green. Beyond that only the robots have colours of their own. Every screen is centred: a control on the left has one on the right, and the main one is in the middle. The heatmap on the map is the one scale with more hues, `--heat-1` to `--heat-4`, and it is used nowhere else. Nothing sits in a corner alone: the map has its tools in two equal columns at the sides, and the views, the run with its legend and the controls in the middle.
 
 **Keep the floor under a robot even.** An animation lights the dots of one grid. It draws no ring or outline around the robot, and a robot with nothing going on has no floor at all.
 

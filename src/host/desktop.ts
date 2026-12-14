@@ -13,7 +13,7 @@ function hear<T>(event: string, heard: EventCallback<T>) {
 }
 
 async function popup(items: Parameters<Host["popupMenu"]>[0]) {
-  const menu = await Menu.new({ items });
+  const menu = await Menu.new({ items: items.map(({ text, action }) => ({ text, action })) });
   await menu.popup();
 }
 

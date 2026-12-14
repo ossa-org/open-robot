@@ -1,4 +1,5 @@
 import type { Setting } from "./types";
+import { t } from "./words";
 
 const NAMES: Record<string, string> = {
   language: "Voice",
@@ -24,7 +25,7 @@ const VALUES: Record<string, string> = {
 };
 
 export function settingName(id: string): string {
-  return NAMES[id] ?? id;
+  return t(NAMES[id] ?? id);
 }
 
 export function isSwitch(setting: Setting): boolean {
@@ -52,7 +53,7 @@ export function choiceName(setting: Setting, choice: string): string {
     return voiceName(choice);
   }
   if (setting.id === "volume") {
-    return choice === "0" ? "Off" : `${choice}%`;
+    return choice === "0" ? t("Off") : `${choice}%`;
   }
-  return VALUES[choice] ?? choice;
+  return t(VALUES[choice] ?? choice);
 }

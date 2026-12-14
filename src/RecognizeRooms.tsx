@@ -1,5 +1,6 @@
 import { DoorOpen, House, Timer } from "lucide-react";
 import { Dialog } from "./Dialog";
+import { t } from "./words";
 
 type RecognizeRoomsProps = {
   thorough: boolean;
@@ -13,35 +14,35 @@ type RecognizeRoomsProps = {
  * `thorough` it also cleans them, which shows their walls.
  */
 export function RecognizeRooms({ thorough, ready, onStart, onClose }: RecognizeRoomsProps) {
-  const title = thorough ? "Map every room" : "Recognize rooms";
+  const title = thorough ? t("Map every room") : t("Recognize rooms");
   return (
     <Dialog label={title} onClose={onClose}>
       <h2>{title}</h2>
       <p>
         {thorough
-          ? "The robot cleans one room after another. The map learns where each of them ends."
-          : "The robot goes to one room after another and returns to its base in between."}
+          ? t("The robot cleans one room after another. The map learns where each of them ends.")
+          : t("The robot goes to one room after another and returns to its base in between.")}
       </p>
       <ul className="checks">
         <li>
           <DoorOpen size={22} strokeWidth={1.5} />
-          Doors open
+          {t("Doors open")}
         </li>
         <li data-missing={!ready}>
           <House size={22} strokeWidth={1.5} />
-          On its base
+          {t("On its base")}
         </li>
         <li>
           <Timer size={22} strokeWidth={1.5} />
-          {thorough ? "Takes hours" : "Takes a while"}
+          {thorough ? t("Takes hours") : t("Takes a while")}
         </li>
       </ul>
       <div className="dialog-actions">
         <button type="button" className="push" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="button" className="push push-main" disabled={!ready} onClick={onStart}>
-          Start
+          {t("Start")}
         </button>
       </div>
     </Dialog>

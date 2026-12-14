@@ -122,6 +122,8 @@ Two things to know:
 
 Open Robot is also a plugin of [Open Home](https://github.com/ossa-org/open-home), a portal for your home that runs in a container and opens on a phone. In Open Home, choose **Add plugin** and take it from the catalog. A dashboard there can hold its live map, its controls, and a button that cleans one room.
 
+To try your own build there, run `pnpm package:plugin` and drop the file from `package` on **Settings, Plugins** in Open Home. It needs Docker.
+
 To bring your robots and maps along, choose **Export** in the desktop app and **Import** on the page of the plugin. The same file works the other way. A robot takes one connection, so quit the desktop app once the plugin has the robot.
 
 ### Building from source

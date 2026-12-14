@@ -42,7 +42,7 @@ pub fn services(store: RobotStore, log: Arc<SessionLog>) -> AppServices {
     let store = Arc::new(store);
     AppServices {
         networks: Arc::new(SystemNetworkInterfaces),
-        discovery: Arc::new(UdpRobotDiscovery),
+        discovery: Arc::new(UdpRobotDiscovery::default()),
         pairing: Arc::new(TlsPasswordClient),
         robots: store.clone(),
         credentials: store.clone(),

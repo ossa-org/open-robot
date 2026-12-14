@@ -6,7 +6,8 @@ async fn main() -> Result<(), open_home_plugin::StartError> {
 
     use open_home_plugin::{Home, Settings, documents::DocumentsError};
     use open_robot_api::{MODEL, services_on};
-    use open_robot_infrastructure::SessionLog;
+    use open_robot_app::AppServices;
+    use open_robot_infrastructure::{SessionLog, UdpRobotDiscovery};
     use open_robot_plugin::{Pictures, RobotPlugin, view};
 
     open_home_plugin::start_log();
@@ -16,12 +17,11 @@ async fn main() -> Result<(), open_home_plugin::StartError> {
     let log = SessionLog::open(settings.files.join("session.jsonl"))
         .map_err(|error| DocumentsError::Database(error.to_string()))?;
     let web = Path::new("web");
-    let plugin = RobotPlugin::start(
-        home.clone(),
-        services_on(documents, Arc::new(log)),
-        Pictures::read(web)?,
-    )
-    .await;
+    let services = AppServices {
+        discovery: Arc::new(UdpRobotDiscovery::behind_router()),
+        ..services_on(documents, Arc::new(log))
+    };
+    let plugin = RobotPlugin::start(home.clone(), services, Pictures::read(web)?).await;
     home.serve(&settings, plugin.clone(), view(plugin, web))
         .await
 }

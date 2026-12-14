@@ -1,5 +1,6 @@
 import { modelName } from "./robot/looks";
 import type { Command, Dashboard, Level, PairedRobot, Run } from "./types";
+import { locale, t } from "./words";
 
 const PHASES: Record<string, string> = {
   idle: "Standing by",
@@ -42,21 +43,21 @@ export function statusText(dashboard: Dashboard | undefined): string {
     case "online":
       break;
     case "retrying":
-      return "Not reachable";
+      return t("Not reachable");
     case "rejected":
-      return "Needs pairing";
+      return t("Needs pairing");
     case "connecting":
-      return "Connecting…";
+      return t("Connecting…");
     default:
-      return "Not connected";
+      return t("Not connected");
   }
   if (dashboard.phase === "unknown") {
-    return "Connecting…";
+    return t("Connecting…");
   }
   if (dashboard.phase === "docked") {
-    return dashboard.batteryPercent === 100 ? "Ready" : "Charging";
+    return dashboard.batteryPercent === 100 ? t("Ready") : t("Charging");
   }
-  return PHASES[dashboard.phase] ?? "Busy";
+  return t(PHASES[dashboard.phase] ?? "Busy");
 }
 
 export function mood(dashboard: Dashboard | undefined): Mood {
@@ -132,14 +133,14 @@ export function primaryCommand(dashboard: Dashboard | undefined): Command | null
 
 export function ignoredText(command: Command): string {
   const names: Record<Command, string> = {
-    start: "start",
-    pause: "pause",
-    resume: "continue",
-    stop: "stop",
-    dock: "go to its base",
-    train: "start mapping",
+    start: "The robot didn’t start",
+    pause: "The robot didn’t pause",
+    resume: "The robot didn’t continue",
+    stop: "The robot didn’t stop",
+    dock: "The robot didn’t go to its base",
+    train: "The robot didn’t start mapping",
   };
-  return `The robot didn’t ${names[command]}`;
+  return t(names[command]);
 }
 
 /** Runs drawn on another map use another origin, so they cannot share a picture. */
@@ -155,10 +156,10 @@ export function runsOnMap(stored: Run[], live: Run | null, mapId: string | null)
 /** When a run began, as short as it can be told. `startedAt` is in seconds. */
 export function runLabel(run: Run, isNow: boolean, today = new Date()): string {
   if (isNow) {
-    return "Now";
+    return t("Now");
   }
   const began = new Date(run.startedAt * 1000);
-  const time = began.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = began.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
   const isToday = began.toDateString() === today.toDateString();
-  return `${isToday ? "Today" : began.toLocaleDateString(undefined, { day: "numeric", month: "short" })} ${time}`;
+  return `${isToday ? t("Today") : began.toLocaleDateString(locale(), { day: "numeric", month: "short" })} ${time}`;
 }

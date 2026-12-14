@@ -1,3 +1,15 @@
+@property --ink {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #000000;
+}
+
+@property --paper {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ffffff;
+}
+
 @property --heat-1 {
   syntax: "<color>";
   inherits: true;
@@ -33,7 +45,9 @@
   --focus: #007aff;
   --ink: light-dark(#000000, #ffffff);
   --paper: light-dark(#ffffff, #1e1e1e);
+  --accent: var(--ink);
   --signal: light-dark(#c2410c, #ff9f0a);
+  --danger: light-dark(#c81e1e, #ff6961);
   --active: light-dark(#0a6ede, #409cff);
   --heat-1: light-dark(#fed976, #65156e);
   --heat-2: light-dark(#fd8d3c, #bc3754);
@@ -46,7 +60,11 @@
   --line: color-mix(in srgb, var(--ink) 11%, transparent);
   --hover: color-mix(in srgb, var(--ink) 6%, transparent);
   --press: color-mix(in srgb, var(--ink) 11%, transparent);
-  --raised: light-dark(rgb(255 255 255 / 0.8), rgb(56 56 56 / 0.75));
+  --menu: light-dark(#ffffff, #383838);
+  --raised: light-dark(
+    color-mix(in srgb, var(--menu) 80%, transparent),
+    color-mix(in srgb, var(--menu) 75%, transparent)
+  );
   --light: #ffffff;
   font: 13px/1.35 -apple-system, "SF Pro Text", system-ui, sans-serif;
   color: var(--text);
@@ -652,7 +670,7 @@ button {
 .control-main,
 .control-main:hover:not(:disabled) {
   width: 76px;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--paper);
 }
 
@@ -703,7 +721,12 @@ button {
 }
 
 .push-main {
-  background: var(--ink);
+  background: var(--accent);
+  color: var(--paper);
+}
+
+.push-danger {
+  background: var(--danger);
   color: var(--paper);
 }
 
@@ -1406,6 +1429,10 @@ button {
   border-radius: 7px;
   text-align: left;
   white-space: nowrap;
+}
+
+.menu .danger {
+  color: var(--danger);
 }
 
 .menu button:hover,

@@ -6,6 +6,13 @@ import { reportProblem } from "./api";
 import { App } from "./App";
 import { Crash } from "./Crash";
 import { MapWidget, widgetAsked } from "./MapWidget";
+import { speakLikeHome } from "./words";
+
+declare global {
+  interface Window {
+    openHome?: { language?: string };
+  }
+}
 
 window.addEventListener("contextmenu", (event) => {
   if (!(event.target instanceof HTMLInputElement)) {
@@ -15,6 +22,10 @@ window.addEventListener("contextmenu", (event) => {
 
 window.addEventListener("error", (event) => reportProblem(event.error ?? event.message));
 window.addEventListener("unhandledrejection", (event) => reportProblem(event.reason));
+
+if (!host.menuBar) {
+  await speakLikeHome(window.openHome).catch(() => undefined);
+}
 
 const root = document.getElementById("root");
 if (root) {

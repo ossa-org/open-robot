@@ -5,6 +5,7 @@ import { RenameField } from "./RenameField";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { Dashboard, PairedRobot } from "./types";
 import { store, stored } from "./view";
+import { t } from "./words";
 
 const WIDTH_KEY = "open-robot.sidebar.width";
 const MIN_WIDTH = 180;
@@ -56,7 +57,7 @@ export function Sidebar(props: SidebarProps) {
   }
 
   return (
-    <aside className="sidebar" style={{ width }} aria-label="Robots">
+    <aside className="sidebar" style={{ width }} aria-label={t("Robots")}>
       <div className="sidebar-top" data-tauri-drag-region />
       <nav className="sidebar-list" data-tauri-drag-region>
         {robots.map((robot) => {
@@ -65,7 +66,7 @@ export function Sidebar(props: SidebarProps) {
             <div key={robot.id} className="sidebar-row" aria-current="true">
               <RobotPicture sku={dashboard?.modelSku ?? robot.model} mood={mood(dashboard)} size={40} />
               <RenameField
-                label="Robot name"
+                label={t("Robot name")}
                 name={robotName(robot)}
                 onDone={(name) => props.onRename(robot.id, name)}
               />
@@ -98,7 +99,7 @@ export function Sidebar(props: SidebarProps) {
             <span className="sidebar-slot">
               <Plus size={15} strokeWidth={1.75} aria-hidden />
             </span>
-            Add robot
+            {t("Add robot")}
           </button>
         ) : null}
       </nav>
@@ -106,7 +107,7 @@ export function Sidebar(props: SidebarProps) {
         className="sidebar-edge"
         role="separator"
         tabIndex={0}
-        aria-label="Sidebar width"
+        aria-label={t("Sidebar width")}
         aria-orientation="vertical"
         aria-valuemin={MIN_WIDTH}
         aria-valuemax={MAX_WIDTH}

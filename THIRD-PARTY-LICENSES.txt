@@ -784,13 +784,13 @@ once_cell 1.21.4
 open 5.4.5
   MIT
   https://github.com/Byron/open-rs
-open-home-documents 0.1.0
+open-home-documents 0.1.1
   MIT OR Apache-2.0
   https://github.com/ossa-org/open-home-sdk
-open-home-plugin 0.1.0
+open-home-plugin 0.1.1
   MIT OR Apache-2.0
   https://github.com/ossa-org/open-home-sdk
-open-home-protocol 0.1.0
+open-home-protocol 0.1.1
   MIT OR Apache-2.0
   https://github.com/ossa-org/open-home-sdk
 openssl 0.10.82

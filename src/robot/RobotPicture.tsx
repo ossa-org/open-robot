@@ -114,7 +114,11 @@ export function RobotPicture({
       draw();
     };
     scheme.addEventListener("change", redraw);
-    return () => scheme.removeEventListener("change", redraw);
+    window.addEventListener("open-home", redraw);
+    return () => {
+      scheme.removeEventListener("change", redraw);
+      window.removeEventListener("open-home", redraw);
+    };
   }, []);
 
   useEffect(() => {

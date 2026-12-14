@@ -5,6 +5,7 @@ import { Dialog } from "./Dialog";
 import { robotName } from "./model";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { DiscoveredRobot, PairedRobot } from "./types";
+import { t } from "./words";
 
 type AddRobotProps = {
   paired: PairedRobot[];
@@ -75,7 +76,7 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
       const answered = await discoverRobots(address);
       setFound(answered);
       if (answered.length === 0) {
-        setError("No robot answered at this address.");
+        setError(t("No robot answered at this address."));
       }
     } catch (reason) {
       setError(errorMessage(reason));
@@ -88,13 +89,13 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
 
   if (chosen) {
     return (
-      <Dialog label={`Pair ${robotName(chosen)}`} onClose={onClose}>
+      <Dialog label={t("Pair {{name}}", { name: robotName(chosen) })} onClose={onClose}>
         <RobotPicture sku={chosen.model} mood={error ? "warning" : "busy"} size={180} turnable />
-        <h2>{error ? "Pairing didn’t work" : `Hold Home on ${robotName(chosen)}`}</h2>
+        <h2>{error ? t("Pairing didn’t work") : t("Hold Home on {{name}}", { name: robotName(chosen) })}</h2>
         <p>{pairingHint(cloudOnly, error !== null)}</p>
         <div className="dialog-actions">
           <button type="button" className="push" onClick={onClose}>
-            Cancel
+            {t("Cancel")}
           </button>
           {error && !cloudOnly ? (
             <button
@@ -102,7 +103,7 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
               className="push push-main"
               onClick={() => setRound((value) => value + 1)}
             >
-              Try again
+              {t("Try again")}
             </button>
           ) : null}
         </div>
@@ -111,7 +112,7 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
   }
 
   return (
-    <Dialog label="Add robot" onClose={onClose}>
+    <Dialog label={t("Add robot")} onClose={onClose}>
       {fresh.length > 0 ? (
         <ul className="found">
           {fresh.map((robot) => (
@@ -126,8 +127,8 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
       ) : (
         <>
           <RobotPicture sku={null} mood={found ? "off" : "busy"} size={180} />
-          <h2>{found ? "No new robots found" : "Looking for robots"}</h2>
-          <p>{error ?? `The robot and ${host.keeper} have to be on the same network.`}</p>
+          <h2>{found ? t("No new robots found") : t("Looking for robots")}</h2>
+          <p>{error ?? t("The robot and {{keeper}} have to be on the same network.", { keeper: t(host.keeper) })}</p>
           {found ? (
             <form
               className="address"
@@ -141,12 +142,12 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
                 className="search"
                 inputMode="decimal"
                 placeholder="192.168.1.20"
-                aria-label="Address of the robot"
+                aria-label={t("Address of the robot")}
                 value={address}
                 onChange={(event) => setAddress(event.target.value)}
               />
               <button type="submit" className="push" disabled={isAsking || address.trim() === ""}>
-                {isAsking ? "Connecting…" : "Connect"}
+                {isAsking ? t("Connecting…") : t("Connect")}
               </button>
             </form>
           ) : null}
@@ -154,11 +155,11 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
       )}
       <div className="dialog-actions">
         <button type="button" className="push" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         {found ? (
           <button type="button" className="push" onClick={() => setRound((value) => value + 1)}>
-            Search again
+            {t("Search again")}
           </button>
         ) : null}
       </div>
@@ -168,9 +169,9 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
 
 function pairingHint(cloudOnly: boolean, failed: boolean): string {
   if (cloudOnly) {
-    return "This robot only works through the iRobot cloud, so it can’t be used here.";
+    return t("This robot only works through the iRobot cloud, so it can’t be used here.");
   }
   return failed
-    ? "Keep the robot on its base. Hold Home until it plays a tune, then let go."
-    : "Put it on its base. Let go when it plays a tune and the Wi‑Fi light flashes.";
+    ? t("Keep the robot on its base. Hold Home until it plays a tune, then let go.")
+    : t("Put it on its base. Let go when it plays a tune and the Wi‑Fi light flashes.");
 }

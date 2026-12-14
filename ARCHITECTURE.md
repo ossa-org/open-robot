@@ -141,7 +141,9 @@ Each robot is a thing with its status, its battery and the actions that fit its 
 | Control | Driving, settings, rooms |
 | Manage | Pairing, renaming, forgetting, the log and the raw data |
 
-A container on a network of its own does not hear a broadcast, so a robot can also be found by its address. That address has to be a private one.
+A container on a network of its own does not hear a broadcast. The plugin therefore asks every address of its own networks and of the ones that home routers commonly give out, one by one. A robot can also be found by its address, which has to be a private one.
+
+The view wears the theme of the portal and speaks its language. The words are in `src/languages`, with the English text as the key, and Open Home reads the same files for the status and the actions of a robot. The desktop app is in English.
 
 ## Invariants
 

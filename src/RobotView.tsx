@@ -22,6 +22,7 @@ import { lookOf } from "./robot/looks";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { View } from "./view";
 import type { Command, Dashboard, Notice, PairedRobot, Run, Survey } from "./types";
+import { t } from "./words";
 
 const PRIMARY = {
   start: { label: "Clean", icon: <Play size={20} fill="currentColor" strokeWidth={0} /> },
@@ -85,15 +86,15 @@ export function RobotView(props: RobotViewProps) {
             <button
               type="button"
               className={props.sidebarHidden ? "tool tool-after-lights" : "tool"}
-              title={props.sidebarHidden ? "Show robots" : "Hide robots"}
-              aria-label="Robots"
+              title={props.sidebarHidden ? t("Show robots") : t("Hide robots")}
+              aria-label={t("Robots")}
               aria-expanded={!props.sidebarHidden}
               onClick={props.onToggleSidebar}
             >
               <PanelLeft size={17} strokeWidth={1.75} />
             </button>
           ) : props.onMenu ? (
-            <button type="button" className="tool" title="More" aria-label="More" onClick={props.onMenu}>
+            <button type="button" className="tool" title={t("More")} aria-label={t("More")} onClick={props.onMenu}>
               <MoreHorizontal size={17} strokeWidth={1.75} />
             </button>
           ) : null}
@@ -116,8 +117,8 @@ export function RobotView(props: RobotViewProps) {
           <button
             type="button"
             className="tool"
-            title="Details"
-            aria-label="Details"
+            title={t("Details")}
+            aria-label={t("Details")}
             aria-pressed={props.detailsOpen}
             onClick={props.onToggleDetails}
           >
@@ -127,10 +128,10 @@ export function RobotView(props: RobotViewProps) {
       </header>
 
       {views.length > 1 ? (
-        <div className="tabs view-switch" role="group" aria-label="View">
+        <div className="tabs view-switch" role="group" aria-label={t("View")}>
           {views.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={id === view} onClick={() => props.onView(id)}>
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>
@@ -171,12 +172,15 @@ export function RobotView(props: RobotViewProps) {
       {survey ? (
         <div className="notice" role="status">
           <strong>
-            {survey.thorough ? "Mapping" : "Recognizing"} rooms: {survey.found} of {survey.rooms}
+            {t(survey.thorough ? "Mapping rooms: {{found}} of {{all}}" : "Recognizing rooms: {{found}} of {{all}}", {
+              found: survey.found,
+              all: survey.rooms,
+            })}
           </strong>
           <p>{surveyText(survey)}</p>
           {steers ? (
             <button type="button" className="push" disabled={!idle} onClick={() => props.onCommand("dock")}>
-              Stop
+              {t("Stop")}
             </button>
           ) : null}
         </div>
@@ -184,8 +188,8 @@ export function RobotView(props: RobotViewProps) {
 
       {notice && !survey ? (
         <div className="notice" data-level={notice.level} role="status">
-          <strong>{notice.title}</strong>
-          {notice.detail ? <p>{notice.detail}</p> : null}
+          <strong>{t(notice.title)}</strong>
+          {notice.detail ? <p>{t(notice.detail)}</p> : null}
         </div>
       ) : null}
 
@@ -193,20 +197,20 @@ export function RobotView(props: RobotViewProps) {
         {dashboard?.link === "rejected" ? (
           may(robot, "manage") ? (
             <button type="button" className="push" onClick={props.onPair}>
-              Pair again
+              {t("Pair again")}
             </button>
           ) : null
         ) : dashboard?.link === "retrying" ? (
           props.onFind ? (
             <button type="button" className="push" disabled={props.finding} onClick={props.onFind}>
-              {props.finding ? "Looking…" : dashboard.trouble === "refusing" ? "Try again" : "Find robot"}
+              {props.finding ? t("Looking…") : dashboard.trouble === "refusing" ? t("Try again") : t("Find robot")}
             </button>
           ) : null
         ) : !steers ? null : (
           <div className="controls">
             {choosing ? (
               <Control
-                label="Choose a room"
+                label={t("Choose a room")}
                 enabled={idle}
                 onClick={props.onChooseRoom}
               >
@@ -214,7 +218,7 @@ export function RobotView(props: RobotViewProps) {
               </Control>
             ) : sides ? (
               <Control
-                label="Stop"
+                label={t("Stop")}
                 enabled={idle && offers("stop")}
                 busy={pending === "stop"}
                 onClick={() => props.onCommand("stop")}
@@ -224,7 +228,7 @@ export function RobotView(props: RobotViewProps) {
             ) : null}
             <Control
               main
-              label={face.label}
+              label={t(face.label)}
               enabled={idle && primary !== null}
               busy={pending !== null && pending in PRIMARY}
               onClick={() => primary && props.onCommand(primary)}
@@ -233,7 +237,7 @@ export function RobotView(props: RobotViewProps) {
             </Control>
             {sides ? (
               <Control
-                label="Send to base"
+                label={t("Send to base")}
                 enabled={idle && offers("dock")}
                 busy={pending === "dock"}
                 onClick={() => props.onCommand("dock")}
@@ -277,7 +281,7 @@ function Battery({ percent, charging }: { percent: number; charging: boolean }) 
   const level = percent <= 20 ? BatteryLow : percent < 80 ? BatteryMedium : BatteryFull;
   const Icon = charging && percent < 100 ? BatteryCharging : level;
   return (
-    <span className="battery" data-low={percent <= 20} title={`Battery ${percent}%`}>
+    <span className="battery" data-low={percent <= 20} title={t("Battery {{percent}}%", { percent })}>
       {percent}%
       <Icon size={20} strokeWidth={1.5} aria-hidden="true" />
     </span>
@@ -286,7 +290,7 @@ function Battery({ percent, charging }: { percent: number; charging: boolean }) 
 
 function surveyText({ number, resting, refused, thorough }: Survey): string {
   if (refused) {
-    return `The robot refused room ${number}`;
+    return t("The robot refused room {{number}}", { number });
   }
-  return resting ? "Returning to the base" : `${thorough ? "Cleaning" : "Looking for"} room ${number}`;
+  return resting ? t("Returning to the base") : t(thorough ? "Cleaning room {{number}}" : "Looking for room {{number}}", { number });
 }

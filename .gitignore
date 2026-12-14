@@ -23,6 +23,7 @@ pnpm-debug.log*
 dist/
 dist-ssr/
 dist-plugin/
+/package/
 .vite/
 .turbo/
 *.local

@@ -29,6 +29,7 @@ import { Sidebar } from "./Sidebar";
 import { Splash } from "./Splash";
 import { storedView, storeView, type View } from "./view";
 import type { Command, Dashboard, Notice, PairedRobot, Run } from "./types";
+import { t } from "./words";
 
 const MESSAGE_MS = 6000;
 const LABELS_MS = 1500;
@@ -275,8 +276,8 @@ export function App() {
       if (!found.some((robot) => robot.id === selectedId)) {
         setMessage({
           level: "warning",
-          title: "The robot isn’t on this network",
-          detail: `Check that it has power and is on the same network as ${host.keeper}.`,
+          title: t("The robot isn’t on this network"),
+          detail: t("Check that it has power and is on the same network as {{keeper}}.", { keeper: t(host.keeper) }),
         });
       }
       await reload();
@@ -303,9 +304,10 @@ export function App() {
 
   async function forget(robot: PairedRobot) {
     const isSure = await host.confirm({
-      title: `Forget ${robotName(robot)}?`,
-      text: `Its map and saved password are deleted from ${host.keeper}. To use it again, pair it.`,
-      action: "Forget",
+      title: t("Forget {{name}}?", { name: robotName(robot) }),
+      text: t("Its map and saved password are deleted from {{keeper}}. To use it again, pair it.", { keeper: t(host.keeper) }),
+      action: t("Forget"),
+      isDanger: true,
     });
     if (isSure) {
       await forgetRobot(robot.id).catch((error) => warn(errorMessage(error)));
@@ -315,9 +317,9 @@ export function App() {
 
   async function exportAll() {
     const isSure = await host.confirm({
-      title: "The export contains passwords",
-      text: "Anyone with this file can control your robots. Keep it somewhere private.",
-      action: "Export",
+      title: t("The export contains passwords"),
+      text: t("Anyone with this file can control your robots. Keep it somewhere private."),
+      action: t("Export"),
     });
     if (isSure) {
       await host.menuBar?.exportAll().catch((error) => warn(errorMessage(error)));
@@ -329,7 +331,7 @@ export function App() {
       return;
     }
     const contents = mapFile({ runs, live, mapId, rooms: dashboard?.rooms ?? [], layout });
-    const name = `${robotName(selected)} map`;
+    const name = t("{{name}} map", { name: robotName(selected) });
     await host.saveText(name, MAP_FILE, contents).catch((error) => warn(errorMessage(error)));
   }
 
@@ -377,16 +379,16 @@ export function App() {
     const isShown = robot.id === selectedId;
     const [steers, manages] = [may(robot, "control"), may(robot, "manage")];
     const lookForRooms = (thorough: boolean) => () => setSheet({ kind: "rooms", thorough });
-    const choices: [boolean, string, () => void][] = [
-      [manages, "Rename…", () => startRenaming(robot.id)],
-      [steers && keepsMaps, "Build New Map…", () => setSheet({ kind: "map" })],
-      [steers && isShown && hasRooms, "Recognize Rooms…", lookForRooms(false)],
-      [steers && isShown && hasNumbers, "Map Every Room…", lookForRooms(true)],
-      [isShown && hasMap, "Export Map…", () => void exportMap()],
-      [!host.menuBar && mayAdd, "Add Robot…", () => setSheet({ kind: "add", target: null })],
-      [manages, "Forget…", () => void forget(robot)],
+    const choices: [boolean, string, () => void, boolean?][] = [
+      [manages, t("Rename…"), () => startRenaming(robot.id)],
+      [steers && keepsMaps, t("Build New Map…"), () => setSheet({ kind: "map" })],
+      [steers && isShown && hasRooms, t("Recognize Rooms…"), lookForRooms(false)],
+      [steers && isShown && hasNumbers, t("Map Every Room…"), lookForRooms(true)],
+      [isShown && hasMap, t("Export Map…"), () => void exportMap()],
+      [!host.menuBar && mayAdd, t("Add Robot…"), () => setSheet({ kind: "add", target: null })],
+      [manages, t("Forget…"), () => void forget(robot), true],
     ];
-    return choices.filter(([fits]) => fits).map(([, text, action]) => ({ text, action }));
+    return choices.filter(([fits]) => fits).map(([, text, action, isDanger]) => ({ text, action, isDanger }));
   }
 
   const canFind = mayAdd || dashboard?.trouble === "refusing";
@@ -441,10 +443,10 @@ export function App() {
                 className="push push-main"
                 onClick={() => setSheet({ kind: "add", target: null })}
               >
-                Add robot
+                {t("Add robot")}
               </button>
             ) : (
-              <p>No robots shared with you</p>
+              <p>{t("No robots shared with you")}</p>
             )}
           </section>
         ) : null}
@@ -501,20 +503,20 @@ function surveyResult(end: SurveyReport["end"], found: number, all: number, thor
   if (end === "refused") {
     return {
       level: "warning",
-      title: "The robot refused its rooms",
-      detail: "It did not accept the saved map. The log shows every try.",
+      title: t("The robot refused its rooms"),
+      detail: t("It did not accept the saved map. The log shows every try."),
     };
   }
   if (end === "needsHelp") {
     return {
       level: "warning",
-      title: "The robot needs help",
-      detail: "Put it on its base and start again. It goes on where it ended.",
+      title: t("The robot needs help"),
+      detail: t("Put it on its base and start again. It goes on where it ended."),
     };
   }
   return {
     level: "info",
-    title: `${found} of ${all} rooms ${thorough ? "mapped" : "recognized"}`,
-    detail: found < all ? "Start again to look for the others." : null,
+    title: t(thorough ? "{{found}} of {{all}} rooms mapped" : "{{found}} of {{all}} rooms recognized", { found, all }),
+    detail: found < all ? t("Start again to look for the others.") : null,
   };
 }

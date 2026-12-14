@@ -1,5 +1,6 @@
 import { DoorOpen, House, Lightbulb } from "lucide-react";
 import { Dialog } from "./Dialog";
+import { t } from "./words";
 
 type BuildMapProps = {
   ready: boolean;
@@ -9,29 +10,29 @@ type BuildMapProps = {
 
 export function BuildMap({ ready, onStart, onClose }: BuildMapProps) {
   return (
-    <Dialog label="Build a new map" onClose={onClose}>
-      <h2>Build a new map</h2>
-      <p>The robot drives through your home without vacuuming.</p>
+    <Dialog label={t("Build a new map")} onClose={onClose}>
+      <h2>{t("Build a new map")}</h2>
+      <p>{t("The robot drives through your home without vacuuming.")}</p>
       <ul className="checks">
         <li>
           <Lightbulb size={22} strokeWidth={1.5} />
-          Lights on
+          {t("Lights on")}
         </li>
         <li>
           <DoorOpen size={22} strokeWidth={1.5} />
-          Doors open
+          {t("Doors open")}
         </li>
         <li data-missing={!ready}>
           <House size={22} strokeWidth={1.5} />
-          On its base
+          {t("On its base")}
         </li>
       </ul>
       <div className="dialog-actions">
         <button type="button" className="push" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button type="button" className="push push-main" disabled={!ready} onClick={onStart}>
-          Start
+          {t("Start")}
         </button>
       </div>
     </Dialog>

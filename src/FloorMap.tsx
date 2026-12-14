@@ -41,6 +41,7 @@ import type { Pose, Run } from "./types";
 import { useWallEditor } from "./useWallEditor";
 import { storedFlat, storeFlat } from "./view";
 import { homeWith, lengthOf } from "./walls";
+import { t } from "./words";
 
 const INSET = { top: 96, bottom: 148, side: 60 };
 const FLAT_INSET = { top: 160, bottom: 204, side: 100 };
@@ -386,9 +387,11 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
       wake();
     };
     scheme.addEventListener("change", repaint);
+    window.addEventListener("open-home", repaint);
     return () => {
       observer.disconnect();
       scheme.removeEventListener("change", repaint);
+      window.removeEventListener("open-home", repaint);
       cancelAnimationFrame(request.current);
       request.current = 0;
       if (floor.current) {
@@ -626,7 +629,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
         data-cutting={cutting || editing}
         role="img"
         tabIndex={0}
-        aria-label="Floor the robot has driven over"
+        aria-label={t("Floor the robot has driven over")}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -658,9 +661,9 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
             {cut ? <line x1={cut[0][0]} y1={cut[0][1]} x2={cut[1][0]} y2={cut[1][1]} /> : null}
           </svg>
           <div className="notice" role="status">
-            <strong>Draw a line across the room</strong>
+            <strong>{t("Draw a line across the room")}</strong>
             <button type="button" className="push" onClick={stopCutting}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </>
@@ -682,16 +685,16 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
             </>
           ) : null}
           <div className="notice" role="status">
-            <strong>Draw a wall, or drag one to move it</strong>
+            <strong>{t("Draw a wall, or drag one to move it")}</strong>
             <div className="choices">
               <button type="button" className="push" disabled={!editor.canUndo} onClick={editor.undo}>
-                Undo
+                {t("Undo")}
               </button>
               <button type="button" className="push push-main" onClick={() => setEditing(false)}>
-                Done
+                {t("Done")}
               </button>
               <button type="button" className="push" disabled={!editor.selected} onClick={editor.remove}>
-                Remove
+                {t("Remove")}
               </button>
             </div>
           </div>
@@ -700,19 +703,19 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
       {chosen && !fixed ? (
         <div className="map-runs">
           {isFlat ? (
-            <div ref={scaled} className="scale" role="img" aria-label="Scale">
+            <div ref={scaled} className="scale" role="img" aria-label={t("Scale")}>
               <i />
             </div>
           ) : heated ? (
-            <div className="passes" role="img" aria-label="Hotter means driven over more often, from once to four times">
+            <div className="passes" role="img" aria-label={t("Hotter means driven over more often, from once to four times")}>
               <span>1×</span>
               <i />
               <span>4×</span>
             </div>
           ) : null}
           {history.length > 1 ? (
-            <div className="tabs" role="group" aria-label="Run">
-              <button type="button" aria-label="Earlier run" disabled={at === 0} onClick={() => pick(history[at - 1])}>
+            <div className="tabs" role="group" aria-label={t("Run")}>
+              <button type="button" aria-label={t("Earlier run")} disabled={at === 0} onClick={() => pick(history[at - 1])}>
                 <ChevronLeft size={15} strokeWidth={1.75} />
               </button>
               <button
@@ -721,7 +724,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
                 onClick={() =>
                   host.popupMenu(
                     [...history].reverse().map((run) => ({
-                      text: `${runLabel(run, current.includes(run))}, ${run.kind === "mapping" ? "mapping" : "cleaning"}`,
+                      text: `${runLabel(run, current.includes(run))}, ${run.kind === "mapping" ? t("mapping") : t("cleaning")}`,
                       action: () => pick(run),
                     })),
                   )
@@ -731,7 +734,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
               </button>
               <button
                 type="button"
-                aria-label="Later run"
+                aria-label={t("Later run")}
                 disabled={at === history.length - 1}
                 onClick={() => pick(history[at + 1])}
               >
@@ -743,11 +746,11 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
       ) : null}
       {fixed ? null : (
         <>
-          <div className="tabs map-tools" data-side="left" role="group" aria-label="Look">
+          <div className="tabs map-tools" data-side="left" role="group" aria-label={t("Look")}>
             <button
               type="button"
-              title="2D plan"
-              aria-label="2D plan"
+              title={t("2D plan")}
+              aria-label={t("2D plan")}
               aria-pressed={isFlat}
               disabled={editing}
               onClick={() => {
@@ -759,8 +762,8 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
             </button>
             <button
               type="button"
-              title="Estimated walls and rooms"
-              aria-label="Estimated walls and rooms"
+              title={t("Estimated walls and rooms")}
+              aria-label={t("Estimated walls and rooms")}
               aria-pressed={walls}
               disabled={outlines.length === 0}
               onClick={() => setWalls((on) => !on)}
@@ -769,8 +772,8 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
             </button>
             <button
               type="button"
-              title={isFlat ? "Driven path" : "Heatmap"}
-              aria-label={isFlat ? "Driven path" : "Heatmap"}
+              title={isFlat ? t("Driven path") : t("Heatmap")}
+              aria-label={isFlat ? t("Driven path") : t("Heatmap")}
               aria-pressed={heated}
               disabled={!chosen}
               onClick={() => setHeated((on) => !on)}
@@ -778,11 +781,11 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
               {isFlat ? <Route size={15} strokeWidth={1.75} /> : <Flame size={15} strokeWidth={1.75} />}
             </button>
           </div>
-          <div className="tabs map-tools" data-side="right" role="group" aria-label="Camera and walls">
+          <div className="tabs map-tools" data-side="right" role="group" aria-label={t("Camera and walls")}>
             <button
               type="button"
-              title="Whole floor"
-              aria-label="Whole floor"
+              title={t("Whole floor")}
+              aria-label={t("Whole floor")}
               aria-pressed={hold === "floor"}
               onClick={() => bind("floor")}
             >
@@ -790,8 +793,8 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
             </button>
             <button
               type="button"
-              title="Follow the robot"
-              aria-label="Follow the robot"
+              title={t("Follow the robot")}
+              aria-label={t("Follow the robot")}
               aria-pressed={hold === "robot"}
               disabled={!standing}
               onClick={() => bind(hold === "robot" ? "free" : "robot")}
@@ -800,8 +803,8 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
             </button>
             <button
               type="button"
-              title="Edit walls"
-              aria-label="Edit walls"
+              title={t("Edit walls")}
+              aria-label={t("Edit walls")}
               aria-pressed={editing}
               disabled={outlines.length === 0}
               onClick={() => {
@@ -828,8 +831,8 @@ function paintOf(canvas: HTMLCanvasElement) {
     heat: [1, 2, 3, 4].map((count) => style.getPropertyValue(`--heat-${count}`).trim()),
     light: style.getPropertyValue("--light").trim(),
     sheet: {
-      ink: dark ? "#ffffff" : "#000000",
-      paper: dark ? "#1e1e1e" : "#ffffff",
+      ink: style.getPropertyValue("--ink"),
+      paper: style.getPropertyValue("--paper"),
       font: `500 10px ${style.fontFamily}`,
     },
   };
