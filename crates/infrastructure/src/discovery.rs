@@ -14,6 +14,7 @@ const DISCOVERY_PAYLOAD: &[u8] = b"irobotmcs";
 const BROADCAST_WINDOW: Duration = Duration::from_secs(5);
 const BROADCAST_EVERY: Duration = Duration::from_secs(1);
 const DIRECT_PROBE_TIMEOUT: Duration = Duration::from_millis(350);
+const PROBES: usize = 4;
 const LAN_SCAN_CONCURRENCY: usize = 64;
 
 #[derive(Debug, Clone, Copy)]
@@ -53,6 +54,16 @@ impl RobotDiscoveryPort for UdpRobotDiscovery {
         let mut robots = found.into_values().collect::<Vec<_>>();
         robots.sort_by(|left, right| left.id.as_str().cmp(right.id.as_str()));
         Ok(robots)
+    }
+
+    /// Behind a router the robot names an address from its side, so the one that worked is kept.
+    async fn probe(&self, address: Ipv4Addr) -> Result<Option<DiscoveredRobot>, AppError> {
+        for _ in 0..PROBES {
+            if let Some(robot) = probe_address(address).await {
+                return Ok(Some(DiscoveredRobot { address, ..robot }));
+            }
+        }
+        Ok(None)
     }
 }
 

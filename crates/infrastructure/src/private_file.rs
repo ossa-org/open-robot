@@ -15,8 +15,8 @@ pub fn keep_private(path: &Path) -> io::Result<()> {
     options.open(path).map(drop)
 }
 
-/// Replaces the file with the given secret text.
-pub fn write_private(path: &Path, contents: &str) -> io::Result<()> {
+/// Replaces the file with the given secret contents.
+pub fn write_private(path: &Path, contents: impl AsRef<[u8]>) -> io::Result<()> {
     keep_private(path)?;
     std::fs::write(path, contents)
 }

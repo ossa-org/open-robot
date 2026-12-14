@@ -8,9 +8,10 @@ use std::time::Duration;
 use mark::{FRAMES, Mark};
 use open_robot_app::{
     AppServices, CommandOutcome, ControlRobot, ControlRobotCommand, DashboardView, GetDashboard,
-    GetDashboardQuery, LinkState, ListPairedRobots, ListPairedRobotsQuery,
+    GetDashboardQuery, LinkState, ListPairedRobots, ListPairedRobotsQuery, Summary, Tone,
+    command_label,
 };
-use open_robot_domain::{NoticeLevel, RobotCommand};
+use open_robot_domain::RobotCommand;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, Window, Wry};
@@ -213,69 +214,24 @@ async fn read_robots(services: &AppServices) -> Vec<TrayRobot> {
 }
 
 fn tray_robot(dashboard: &DashboardView) -> TrayRobot {
-    let robot = &dashboard.robot;
-    let warning = dashboard
-        .notice
-        .as_ref()
-        .is_some_and(|notice| notice.level == NoticeLevel::Warning);
-    let condition = match dashboard.phase.as_str() {
-        _ if dashboard.snapshot.link != LinkState::Online => Condition::Offline,
-        "unknown" => Condition::Offline,
-        "stuck" => Condition::Alert,
-        _ if warning => Condition::Alert,
-        "cleaning" | "returning" | "training" | "emptying" => Condition::Working,
-        _ => Condition::Rest,
-    };
+    let summary = Summary::from(dashboard);
+    let is_online = dashboard.snapshot.link == LinkState::Online;
     TrayRobot {
-        id: robot.id.clone(),
-        name: robot
-            .name
-            .clone()
-            .or_else(|| robot.model.clone())
-            .unwrap_or_else(|| "Roomba".to_owned()),
-        status: status(dashboard).to_owned(),
-        condition,
+        id: dashboard.robot.id.clone(),
+        name: summary.name,
+        status: summary.status.to_owned(),
+        condition: match summary.tone {
+            Tone::Working => Condition::Working,
+            Tone::Ready => Condition::Rest,
+            Tone::Warning if is_online => Condition::Alert,
+            Tone::Warning | Tone::Waiting | Tone::Off => Condition::Offline,
+        },
         commands: dashboard
             .available_commands
             .iter()
             .copied()
             .filter(|command| *command != RobotCommand::Train)
             .collect(),
-    }
-}
-
-fn status(dashboard: &DashboardView) -> &'static str {
-    match dashboard.snapshot.link {
-        LinkState::Online => {}
-        LinkState::Closed => return "Not connected",
-        LinkState::Connecting => return "Connecting…",
-        LinkState::Retrying => return "Not reachable",
-        LinkState::Rejected => return "Needs pairing",
-    }
-    match dashboard.phase.as_str() {
-        "unknown" => "Connecting…",
-        "docked" => "On its base",
-        "idle" | "stopped" => "Standing by",
-        "completed" => "Done",
-        "cleaning" => "Cleaning",
-        "returning" => "Going to base",
-        "paused" => "Paused",
-        "stuck" => "Stuck",
-        "emptying" => "Emptying the bin",
-        "training" => "Mapping",
-        "recharging" => "Charging to continue",
-        _ => "Busy",
-    }
-}
-
-fn command_label(command: RobotCommand) -> &'static str {
-    match command {
-        RobotCommand::Start => "Clean",
-        RobotCommand::Pause => "Pause",
-        RobotCommand::Resume => "Continue",
-        RobotCommand::Stop => "Stop",
-        RobotCommand::Dock => "Send to Base",
-        RobotCommand::Train => "Build New Map",
     }
 }
 
@@ -303,7 +259,7 @@ fn tooltip(robots: &[TrayRobot]) -> String {
 mod tests {
     use super::*;
     use open_robot_app::{PairedRobotView, RobotSnapshot};
-    use open_robot_domain::Notice;
+    use open_robot_domain::{Notice, NoticeLevel};
 
     fn dashboard(link: LinkState, phase: &str) -> DashboardView {
         DashboardView {

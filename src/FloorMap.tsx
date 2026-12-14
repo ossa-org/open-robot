@@ -1,3 +1,4 @@
+import { host } from "#host";
 import { BrickWall, ChevronLeft, ChevronRight, Flame, LocateFixed, PencilRuler, Route, Scan } from "lucide-react";
 import {
   useEffect,
@@ -28,7 +29,6 @@ import { divide, join, nameRoom, type Layout } from "./layout";
 import { drawBlueprint, metres, scaleBar } from "./blueprint";
 import { drivenThrough, obstaclesOf } from "./obstacles";
 import { runLabel, type Mood, type Motion } from "./model";
-import { popupMenu } from "./native";
 import { keepSurvey, type Survey } from "./plan";
 import { buildFloor, disposeFloor, LANE_POINTS, paintFloor, type Floor } from "./robot/floor";
 import type { Look } from "./robot/looks";
@@ -42,9 +42,9 @@ import { useWallEditor } from "./useWallEditor";
 import { storedFlat, storeFlat } from "./view";
 import { homeWith, lengthOf } from "./walls";
 
-const INSET = { top: 72, bottom: 112, side: 40 };
-const FLAT_INSET = { top: 140, bottom: 180, side: 84 };
-const EDIT_INSET = { ...FLAT_INSET, top: 204 };
+const INSET = { top: 96, bottom: 148, side: 60 };
+const FLAT_INSET = { top: 160, bottom: 204, side: 100 };
+const EDIT_INSET = { ...FLAT_INSET, top: 240 };
 const WIDEST_SCALE = 96;
 const DRAWN_FROM = 0.7;
 const REST_TILT = 0.95;
@@ -63,6 +63,9 @@ const LANE_LEFT = 4;
 const FRAME_STEP_MM = 1000;
 const EASE_MS = 130;
 
+/** A map without tools, for a place too small for them. Its margins are its own. */
+export type FixedLook = { flat: boolean; walls: boolean; heated: boolean; inset: typeof INSET };
+
 type FloorMapProps = {
   past: Run[];
   current: Run[];
@@ -77,6 +80,7 @@ type FloorMapProps = {
   held: boolean;
   cleanable: number[];
   onClean: (number: number) => void;
+  fixed?: FixedLook;
 };
 
 /** What the camera is bound to. A `free` camera stays where the person put it. */
@@ -87,12 +91,12 @@ type Hold = "floor" | "robot" | "free";
  * button or Shift always moves it, scrolling or a pinch comes closer, and a double-click flies to a
  * place. Walls are drawn on the plan.
  */
-export function FloorMap({ past, current, pose, docked, mood, motion, look, empties, layout, onLayout, held, cleanable, onClean }: FloorMapProps) {
+export function FloorMap({ past, current, pose, docked, mood, motion, look, empties, layout, onLayout, held, cleanable, onClean, fixed }: FloorMapProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const floor = useRef<Floor | null>(null);
   const [hold, setHold] = useState<Hold>("floor");
-  const [walls, setWalls] = useState(true);
-  const [heated, setHeated] = useState(true);
+  const [walls, setWalls] = useState(fixed?.walls ?? true);
+  const [heated, setHeated] = useState(fixed?.heated ?? true);
   const runs = useMemo(() => [...past, ...current], [past, current]);
   const bounds = useMemo(() => floorBounds(runs, pose), [runs, pose]);
   const isBusy = ["sweeping", "scanning", "driving"].includes(motion);
@@ -114,11 +118,11 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
     () => (gone === "" ? known : known.filter((_, index) => !gone.split(",").includes(`${index}`))),
     [known, gone],
   );
-  const [flat, setFlat] = useState(storedFlat);
+  const [flat, setFlat] = useState(() => fixed?.flat ?? storedFlat());
   const [editing, setEditing] = useState(false);
   const editor = useWallEditor({ isOn: editing, home, angle: square, layout, onLayout, onDone: () => setEditing(false) });
   const isFlat = flat || editing;
-  const inset = editing ? EDIT_INSET : flat ? FLAT_INSET : INSET;
+  const inset = fixed ? fixed.inset : editing ? EDIT_INSET : flat ? FLAT_INSET : INSET;
   const sketch = useRef<SVGSVGElement>(null);
   const size = useRef<HTMLDivElement>(null);
   const scaled = useRef<HTMLDivElement>(null);
@@ -693,7 +697,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
           </div>
         </>
       ) : null}
-      {chosen ? (
+      {chosen && !fixed ? (
         <div className="map-runs">
           {isFlat ? (
             <div ref={scaled} className="scale" role="img" aria-label="Scale">
@@ -715,7 +719,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
                 type="button"
                 className="map-run"
                 onClick={() =>
-                  void popupMenu(
+                  host.popupMenu(
                     [...history].reverse().map((run) => ({
                       text: `${runLabel(run, current.includes(run))}, ${run.kind === "mapping" ? "mapping" : "cleaning"}`,
                       action: () => pick(run),
@@ -737,80 +741,80 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
           ) : null}
         </div>
       ) : null}
-      <div className="map-tools">
-        <div className="tabs" role="group" aria-label="Plan">
-          <button
-            type="button"
-            title="2D plan"
-            aria-label="2D plan"
-            aria-pressed={isFlat}
-            disabled={editing}
-            onClick={() => {
-              setFlat(!flat);
-              storeFlat(!flat);
-            }}
-          >
-            2D
-          </button>
-          <button
-            type="button"
-            title="Edit walls"
-            aria-label="Edit walls"
-            aria-pressed={editing}
-            disabled={outlines.length === 0}
-            onClick={() => {
-              stopCutting();
-              setWalls(true);
-              setEditing(!editing);
-            }}
-          >
-            <PencilRuler size={15} strokeWidth={1.75} />
-          </button>
-        </div>
-        <div className="tabs" role="group" aria-label="Layers">
-          <button
-            type="button"
-            title="Estimated walls and rooms"
-            aria-label="Estimated walls and rooms"
-            aria-pressed={walls}
-            disabled={outlines.length === 0}
-            onClick={() => setWalls((on) => !on)}
-          >
-            <BrickWall size={15} strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            title={isFlat ? "Driven path" : "Heatmap"}
-            aria-label={isFlat ? "Driven path" : "Heatmap"}
-            aria-pressed={heated}
-            disabled={!chosen}
-            onClick={() => setHeated((on) => !on)}
-          >
-            {isFlat ? <Route size={15} strokeWidth={1.75} /> : <Flame size={15} strokeWidth={1.75} />}
-          </button>
-        </div>
-        <div className="tabs" role="group" aria-label="Camera">
-          <button
-            type="button"
-            title="Follow the robot"
-            aria-label="Follow the robot"
-            aria-pressed={hold === "robot"}
-            disabled={!standing}
-            onClick={() => bind(hold === "robot" ? "free" : "robot")}
-          >
-            <LocateFixed size={15} strokeWidth={1.75} />
-          </button>
-          <button
-            type="button"
-            title="Whole floor"
-            aria-label="Whole floor"
-            aria-pressed={hold === "floor"}
-            onClick={() => bind("floor")}
-          >
-            <Scan size={15} strokeWidth={1.75} />
-          </button>
-        </div>
-      </div>
+      {fixed ? null : (
+        <>
+          <div className="tabs map-tools" data-side="left" role="group" aria-label="Look">
+            <button
+              type="button"
+              title="2D plan"
+              aria-label="2D plan"
+              aria-pressed={isFlat}
+              disabled={editing}
+              onClick={() => {
+                setFlat(!flat);
+                storeFlat(!flat);
+              }}
+            >
+              2D
+            </button>
+            <button
+              type="button"
+              title="Estimated walls and rooms"
+              aria-label="Estimated walls and rooms"
+              aria-pressed={walls}
+              disabled={outlines.length === 0}
+              onClick={() => setWalls((on) => !on)}
+            >
+              <BrickWall size={15} strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              title={isFlat ? "Driven path" : "Heatmap"}
+              aria-label={isFlat ? "Driven path" : "Heatmap"}
+              aria-pressed={heated}
+              disabled={!chosen}
+              onClick={() => setHeated((on) => !on)}
+            >
+              {isFlat ? <Route size={15} strokeWidth={1.75} /> : <Flame size={15} strokeWidth={1.75} />}
+            </button>
+          </div>
+          <div className="tabs map-tools" data-side="right" role="group" aria-label="Camera and walls">
+            <button
+              type="button"
+              title="Whole floor"
+              aria-label="Whole floor"
+              aria-pressed={hold === "floor"}
+              onClick={() => bind("floor")}
+            >
+              <Scan size={15} strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              title="Follow the robot"
+              aria-label="Follow the robot"
+              aria-pressed={hold === "robot"}
+              disabled={!standing}
+              onClick={() => bind(hold === "robot" ? "free" : "robot")}
+            >
+              <LocateFixed size={15} strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              title="Edit walls"
+              aria-label="Edit walls"
+              aria-pressed={editing}
+              disabled={outlines.length === 0}
+              onClick={() => {
+                stopCutting();
+                setWalls(true);
+                setEditing(!editing);
+              }}
+            >
+              <PencilRuler size={15} strokeWidth={1.75} />
+            </button>
+          </div>
+        </>
+      )}
     </>
   );
 }

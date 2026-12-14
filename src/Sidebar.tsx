@@ -4,6 +4,7 @@ import { mood, robotName, statusText, tone } from "./model";
 import { RenameField } from "./RenameField";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { Dashboard, PairedRobot } from "./types";
+import { store, stored } from "./view";
 
 const WIDTH_KEY = "open-robot.sidebar.width";
 const MIN_WIDTH = 180;
@@ -19,7 +20,7 @@ type SidebarProps = {
   onSelect: (id: string) => void;
   onMenu: (robot: PairedRobot) => void;
   onRename: (id: string, name: string | null) => void;
-  onAdd: () => void;
+  onAdd: (() => void) | null;
 };
 
 function clamp(width: number): number {
@@ -27,7 +28,7 @@ function clamp(width: number): number {
 }
 
 function savedWidth(): number {
-  const saved = Number(window.localStorage.getItem(WIDTH_KEY));
+  const saved = Number(stored(WIDTH_KEY));
   return saved ? clamp(saved) : DEFAULT_WIDTH;
 }
 
@@ -37,7 +38,7 @@ export function Sidebar(props: SidebarProps) {
 
   function resize(next: number) {
     setWidth(clamp(next));
-    window.localStorage.setItem(WIDTH_KEY, String(clamp(next)));
+    store(WIDTH_KEY, String(clamp(next)));
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -92,12 +93,14 @@ export function Sidebar(props: SidebarProps) {
             </button>
           );
         })}
-        <button type="button" className="sidebar-row sidebar-add" onClick={props.onAdd}>
-          <span className="sidebar-slot">
-            <Plus size={15} strokeWidth={1.75} aria-hidden />
-          </span>
-          Add robot
-        </button>
+        {props.onAdd ? (
+          <button type="button" className="sidebar-row sidebar-add" onClick={props.onAdd}>
+            <span className="sidebar-slot">
+              <Plus size={15} strokeWidth={1.75} aria-hidden />
+            </span>
+            Add robot
+          </button>
+        ) : null}
       </nav>
       <div
         className="sidebar-edge"

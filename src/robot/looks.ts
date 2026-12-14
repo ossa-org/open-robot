@@ -130,6 +130,9 @@ const FAMILIES: [RegExp, LookId, (found: RegExpMatchArray) => string][] = [
   [/^m(\d)/i, "m6", (found) => `Braava jet m${found[1]}`],
 ];
 
+/** Which look belongs to which stock number, for the plugin, which shows pictures of the robots. */
+export const PATTERNS = FAMILIES.map(([pattern, look]) => ({ pattern: pattern.source, look }));
+
 function family(sku: string | null | undefined) {
   for (const [pattern, look, name] of FAMILIES) {
     const found = sku?.match(pattern);

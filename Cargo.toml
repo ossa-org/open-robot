@@ -4,6 +4,8 @@ members = [
     "crates/domain",
     "crates/app",
     "crates/infrastructure",
+    "crates/api",
+    "crates/plugin",
     "src-tauri",
 ]
 
@@ -19,6 +21,9 @@ publish = false
 open-robot-domain = { path = "crates/domain" }
 open-robot-app = { path = "crates/app" }
 open-robot-infrastructure = { path = "crates/infrastructure" }
+open-robot-api = { path = "crates/api" }
+open-home-documents = { git = "https://github.com/ossa-org/open-home-sdk", tag = "v0.1.0" }
+open-home-plugin = { git = "https://github.com/ossa-org/open-home-sdk", tag = "v0.1.0" }
 async-trait = "0.1"
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

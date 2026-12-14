@@ -1,3 +1,4 @@
+import { host } from "#host";
 import {
   BatteryCharging,
   BatteryFull,
@@ -6,6 +7,7 @@ import {
   House,
   Info,
   LayoutGrid,
+  MoreHorizontal,
   PanelLeft,
   Pause,
   Play,
@@ -15,7 +17,7 @@ import type { ReactNode } from "react";
 import { FloorMap } from "./FloorMap";
 import type { Layout } from "./layout";
 import { LogView } from "./LogView";
-import { isCharging, isLoading, modelBeside, mood, motion, primaryCommand, robotName, statusText, tone } from "./model";
+import { isCharging, isLoading, may, modelBeside, mood, motion, primaryCommand, robotName, statusText, tone } from "./model";
 import { lookOf } from "./robot/looks";
 import { RobotPicture } from "./robot/RobotPicture";
 import type { View } from "./view";
@@ -49,7 +51,8 @@ type RobotViewProps = {
   onLayout: (layout: Layout) => void;
   onView: (view: View) => void;
   onChooseRoom: () => void;
-  onFind: () => void;
+  onFind: (() => void) | null;
+  onMenu: (() => void) | null;
   onPair: () => void;
   onToggleSidebar: () => void;
   onToggleDetails: () => void;
@@ -70,25 +73,29 @@ export function RobotView(props: RobotViewProps) {
   const idle = pending === null;
   const survey = dashboard?.survey ?? null;
   const choosing = rooms.length > 0 && primary === "start";
+  const steers = may(robot, "control");
+  const views = VIEWS.filter(({ id }) => (id !== "map" || props.hasMap) && (id !== "log" || may(robot, "manage")));
   const sides = choosing || offers("stop") || offers("dock");
 
   return (
     <section className="robot">
       <header className="toolbar" data-tauri-drag-region="deep">
         <div className="toolbar-side">
-          {props.sidebarHidden ? (
+          {host.menuBar ? (
             <button
               type="button"
-              className="tool tool-after-lights"
-              title="Show sidebar"
-              aria-label="Show sidebar"
+              className={props.sidebarHidden ? "tool tool-after-lights" : "tool"}
+              title={props.sidebarHidden ? "Show robots" : "Hide robots"}
+              aria-label="Robots"
+              aria-expanded={!props.sidebarHidden}
               onClick={props.onToggleSidebar}
             >
               <PanelLeft size={17} strokeWidth={1.75} />
             </button>
-          ) : null}
-          {online && dashboard.batteryPercent !== null ? (
-            <Battery percent={dashboard.batteryPercent} charging={isCharging(dashboard)} />
+          ) : props.onMenu ? (
+            <button type="button" className="tool" title="More" aria-label="More" onClick={props.onMenu}>
+              <MoreHorizontal size={17} strokeWidth={1.75} />
+            </button>
           ) : null}
         </div>
         <div className="toolbar-title">
@@ -96,11 +103,14 @@ export function RobotView(props: RobotViewProps) {
             {robotName(robot)}
             {model ? <span className="toolbar-model"> {model}</span> : null}
           </h1>
-          {props.sidebarHidden ? (
+          <div className="toolbar-state">
             <p className="status" data-tone={tone(dashboard)}>
               {statusText(dashboard)}
             </p>
-          ) : null}
+            {online && dashboard.batteryPercent !== null ? (
+              <Battery percent={dashboard.batteryPercent} charging={isCharging(dashboard)} />
+            ) : null}
+          </div>
         </div>
         <div className="toolbar-side">
           <button
@@ -116,13 +126,15 @@ export function RobotView(props: RobotViewProps) {
         </div>
       </header>
 
-      <div className="tabs view-switch" role="group" aria-label="View">
-          {VIEWS.filter(({ id }) => id !== "map" || props.hasMap).map(({ id, label }) => (
+      {views.length > 1 ? (
+        <div className="tabs view-switch" role="group" aria-label="View">
+          {views.map(({ id, label }) => (
             <button key={id} type="button" aria-pressed={id === view} onClick={() => props.onView(id)}>
               {label}
             </button>
           ))}
-      </div>
+        </div>
+      ) : null}
 
       <div className="stage" data-tauri-drag-region>
         {view === "log" ? (
@@ -139,7 +151,7 @@ export function RobotView(props: RobotViewProps) {
             look={lookOf(sku)}
             layout={props.layout}
             onLayout={props.onLayout}
-            held={survey !== null}
+            held={survey !== null || !steers}
             cleanable={primary === "start" && idle ? rooms.map(({ id }) => Number(id)) : []}
             onClean={(number) => props.onCommand("start", String(number))}
             empties={dashboard?.supplies.some(({ id }) => id === "bag") ?? false}
@@ -162,9 +174,11 @@ export function RobotView(props: RobotViewProps) {
             {survey.thorough ? "Mapping" : "Recognizing"} rooms: {survey.found} of {survey.rooms}
           </strong>
           <p>{surveyText(survey)}</p>
-          <button type="button" className="push" disabled={!idle} onClick={() => props.onCommand("dock")}>
-            Stop
-          </button>
+          {steers ? (
+            <button type="button" className="push" disabled={!idle} onClick={() => props.onCommand("dock")}>
+              Stop
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -177,14 +191,18 @@ export function RobotView(props: RobotViewProps) {
 
       <div className="dockbar">
         {dashboard?.link === "rejected" ? (
-          <button type="button" className="push" onClick={props.onPair}>
-            Pair again
-          </button>
+          may(robot, "manage") ? (
+            <button type="button" className="push" onClick={props.onPair}>
+              Pair again
+            </button>
+          ) : null
         ) : dashboard?.link === "retrying" ? (
-          <button type="button" className="push" disabled={props.finding} onClick={props.onFind}>
-            {props.finding ? "Looking…" : dashboard.trouble === "refusing" ? "Try again" : "Find robot"}
-          </button>
-        ) : (
+          props.onFind ? (
+            <button type="button" className="push" disabled={props.finding} onClick={props.onFind}>
+              {props.finding ? "Looking…" : dashboard.trouble === "refusing" ? "Try again" : "Find robot"}
+            </button>
+          ) : null
+        ) : !steers ? null : (
           <div className="controls">
             {choosing ? (
               <Control

@@ -1,3 +1,4 @@
+import { host } from "#host";
 import { useEffect, useState } from "react";
 import { discoverRobots, errorCode, errorMessage, pairRobot } from "./api";
 import { Dialog } from "./Dialog";
@@ -19,6 +20,8 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
   const [error, setError] = useState<string | null>(null);
   const [cloudOnly, setCloudOnly] = useState(false);
   const [round, setRound] = useState(0);
+  const [address, setAddress] = useState("");
+  const [isAsking, setIsAsking] = useState(false);
 
   useEffect(() => {
     if (target) {
@@ -65,6 +68,22 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
     };
   }, [chosen, round]);
 
+  async function askAddress() {
+    setIsAsking(true);
+    setError(null);
+    try {
+      const answered = await discoverRobots(address);
+      setFound(answered);
+      if (answered.length === 0) {
+        setError("No robot answered at this address.");
+      }
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setIsAsking(false);
+    }
+  }
+
   const fresh = found?.filter((robot) => !paired.some((known) => known.id === robot.id)) ?? [];
 
   if (chosen) {
@@ -108,7 +127,29 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
         <>
           <RobotPicture sku={null} mood={found ? "off" : "busy"} size={180} />
           <h2>{found ? "No new robots found" : "Looking for robots"}</h2>
-          <p>{error ?? "The robot and this computer have to be on the same Wi‑Fi."}</p>
+          <p>{error ?? `The robot and ${host.keeper} have to be on the same network.`}</p>
+          {found ? (
+            <form
+              className="address"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void askAddress();
+              }}
+            >
+              <input
+                type="text"
+                className="search"
+                inputMode="decimal"
+                placeholder="192.168.1.20"
+                aria-label="Address of the robot"
+                value={address}
+                onChange={(event) => setAddress(event.target.value)}
+              />
+              <button type="submit" className="push" disabled={isAsking || address.trim() === ""}>
+                {isAsking ? "Connecting…" : "Connect"}
+              </button>
+            </form>
+          ) : null}
         </>
       )}
       <div className="dialog-actions">

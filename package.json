@@ -7,14 +7,21 @@
     "type": "git",
     "url": "git+https://github.com/ossa-org/open-robot.git"
   },
-  "packageManager": "pnpm@10.34.5",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=22"
   },
   "type": "module",
+  "imports": {
+    "#host": {
+      "open-home": "./src/host/portal.ts",
+      "default": "./src/host/desktop.ts"
+    }
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "tsc --noEmit && vite build",
+    "build:plugin": "tsc --noEmit && vite build --config vite.plugin.config.ts",
     "preview": "vite preview",
     "tauri": "tauri",
     "test": "vitest run",
@@ -26,24 +33,19 @@
     "@tauri-apps/api": "~2.13.0",
     "@tauri-apps/plugin-dialog": "~2.9.0",
     "@tauri-apps/plugin-opener": "~2.7.3",
-    "lucide-react": "^1.88.0",
+    "lucide-react": "^1.91.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "typescript": "~7.0.2",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ]
   }
 }

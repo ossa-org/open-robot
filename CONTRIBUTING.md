@@ -17,7 +17,7 @@ Questions and ideas are issues too. A vulnerability is not: follow [SECURITY.md]
 
 A log or an export can identify your home. Remove these from anything you post, pictures included:
 
-- the robot password, and the TOML export as a whole
+- the robot password, and the export as a whole
 - the Wi‑Fi name, the BSSID and MAC addresses
 - the serial number and the robot id
 - a map of your home, unless you are fine with it being public

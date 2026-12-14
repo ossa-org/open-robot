@@ -8,7 +8,8 @@ type Point = [number, number];
  * What a person told about the rooms on one map. The rooms are estimated anew whenever the walls
  * change, so a name belongs to a place, and a line or a pair of places divides or joins rooms.
  * `walls` are drawn by hand. An estimated wall that lies on a line in `gone` is not there.
- * `numbers` are the robot's own for its rooms. Only a search for the rooms changes them.
+ * `numbers` are the robot's own for its rooms. Only a search for the rooms changes them. `labels` are
+ * the names of the rooms with such a number, for a place that does not know the walls.
  */
 export type Layout = {
   names: { place: Point; name: string }[];
@@ -17,12 +18,13 @@ export type Layout = {
   walls: Threshold[];
   gone: Threshold[];
   numbers: { place: Point; number: number }[];
+  labels: { number: number; name: string }[];
 };
 
 /** The walls the rooms lie between, with the drives they were estimated from. */
 export type Ground = { home: Home; walls: number; runs: Run[] };
 
-export const NO_LAYOUT: Layout = { names: [], dividers: [], joins: [], walls: [], gone: [], numbers: [] };
+export const NO_LAYOUT: Layout = { names: [], dividers: [], joins: [], walls: [], gone: [], numbers: [], labels: [] };
 
 const NEAR_MM = 300;
 const SHORTEST_LINE_MM = 300;

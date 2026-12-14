@@ -1,28 +1,34 @@
 # Open Robot
 
-Open Robot is a desktop app that finds a Roomba on the LAN, pairs with it, and drives it. The interface never opens a socket. Rust crates own the protocol and the database. Tauri is the composition root between them.
+Open Robot finds a Roomba on the LAN, pairs with it, and drives it. The interface never opens a socket. Rust crates own the protocol and the database. Two hosts put them together: Tauri on a desktop, and a plugin process in Open Home.
 
 ## Shape
 
 ```mermaid
 flowchart LR
   ui["React UI"] --> tauri["src-tauri"]
-  tauri --> app["crates/app"]
+  ui --> plugin["crates/plugin"]
+  tauri --> api["crates/api"]
+  plugin --> api
+  api --> app["crates/app"]
   app --> domain["crates/domain"]
   app --> infra["crates/infrastructure"]
   infra --> robot["Roomba on the LAN"]
-  infra --> sqlite["SQLite"]
+  infra --> file["SQLite file of the desktop app"]
+  infra --> home["Database of Open Home"]
 ```
 
-`crates/domain` has no I/O. `crates/app` is commands and queries behind ports. `crates/infrastructure` implements the ports. `src-tauri` builds those adapters once and exposes them as Tauri commands. `src` calls those commands.
+`crates/domain` has no I/O. `crates/app` is commands and queries behind ports. `crates/infrastructure` implements the ports. `crates/api` is every request of the interface and builds the services on any store of documents. `src-tauri` and `crates/plugin` carry those requests, and `src` sends them through `src/host`. The reasons are in [one app, two hosts](docs/decisions/one-app-two-hosts.md).
 
 ## Codemap
 
 | Path | Holds |
 | --- | --- |
 | `crates/domain` | Robot id, password, mission phase, allowed commands, runs, and the one notice worth showing |
-| `crates/app` | Pair, connect, control, rename, forget, import; list, discover, dashboard, runs, diagnostics, export; the run recorder |
-| `crates/infrastructure` | UDP discovery, the pairing handshake, the robot session, SeaORM, the TOML backup |
+| `crates/app` | Pair, connect, control, rename, forget; list, discover, dashboard, runs, diagnostics; the backup port; the run recorder |
+| `crates/infrastructure` | UDP discovery, the pairing handshake, the robot session, the documents, the backup |
+| `crates/api` | Requests and answers of the interface, and the watch for changed robots |
+| `crates/plugin` | Robots as things of Open Home, who may ask for what, the view over HTTP, the package |
 | `src-tauri` | App state, the command bridge, the menu bar, the `robot-changed` and `menu` events |
 | `src` | Sidebar, robot screen with the map, details panel |
 | `workbench` | Development page that runs `src` against made-up robots. Not shipped |
@@ -102,7 +108,7 @@ Only one local MQTT client can be connected. While this app holds the session, t
 
 ## Data stores
 
-SQLite file `robots.sqlite3` lives in the Tauri app data directory. It holds paired robots, their passwords, the last 60 runs of each robot, remembered rooms, and the layout of each map: names, lines and walls a person added, and the robot's room numbers. The file is readable by its owner only.
+The app keeps documents. On a desktop they are in the SQLite file `open-robot.sqlite3` in the Tauri app data directory, in Open Home in the database chosen for the plugin. They are paired robots, their passwords, the last 60 runs of each robot, remembered rooms, and the layout of each map: names, lines and walls a person added, the robot's room numbers, and which name belongs to which number. The last of these is worked out by the interface, the only place that knows the walls, so that a button in Open Home can say "Kitchen". The file is readable by its owner only. An older `robots.sqlite3` is taken over once at the start. It stays as it was until a robot is forgotten, and then it is deleted, so that no password is left behind.
 
 `session.jsonl` in that same directory is the session log, one JSON object per line. View → Show Log opens it. At 5 MB it moves to `session.jsonl.1`, which replaces the one before.
 
@@ -117,31 +123,30 @@ SQLite file `robots.sqlite3` lives in the Tauri app data directory. It holds pai
 | `unreadable` | A topic sends something the app does not understand, once per session |
 | `app` | The app starts, scans, or pairs, and every failed request, interface fault, and panic |
 
-"Export Map" writes one JSON file: the stored drives, the estimated walls and rooms with their names, and the room numbers the robot named. `src/mapFile.ts` leaves out the robot id, its address, the password, map ids, and dates. The shape of the home is in it, so it is written readable by its owner only.
+"Export Map" writes one JSON file: the stored drives, the estimated walls and rooms with their names, and the room numbers the robot named. `src/mapFile.ts` leaves out the robot id, its address, the password, map ids, and dates. The shape of the home is in it, so a desktop writes it readable by its owner only.
 
 The log does not contain the robot password. It does contain the robot id, its LAN address, and map and room ids. The path the robot drove is in the database, not here. The database file stays closed when reading the log.
 
 The Log view shows the raw conversation instead: every message both ways and the steps of the session. The gateway keeps the last 5,000 messages of a robot in memory, and nothing reaches the disk unless the person exports it. The login is never in it, and the password is blanked if a message repeats it.
 
-A TOML export is a portable copy of those rows, passwords included:
+An export is an archive of all documents, passwords included. It is JSON in a file that ends in `.openhome`, and it is the same file as a backup in Open Home, so a desktop and a plugin read what the other one wrote. An import adds and updates and deletes nothing. The TOML file of older versions can still be imported on a desktop. A file is written by Rust and never passes through the interface. The sidebar width is not part of it.
 
-```toml
-version = 1
+## In Open Home
 
-[[robots]]
-id = "BLID"
-name = "Kitchen"
-model = "i715820"
-address = "192.168.1.50"
-password = ":1:..."
-```
+Each robot is a thing with its status, its battery and the actions that fit its state. Its cards and buttons on a dashboard are drawn by Open Home, the detail view is `src` in a sandboxed frame. Open Home lists the robots in its own sidebar, so `Sidebar.tsx` is for the desktop only. The action `clean-room` takes a room by its name, and the widget `map` is `src/MapWidget.tsx`, the same map without its tools. The frame has no cookies and no storage. Every request carries who is asking, and `crates/plugin/src/rights.rs` says which level it takes:
 
-The backup file is written by Rust and never passes through the interface. Runs and the sidebar width are not part of it.
+| Level | What it opens |
+| --- | --- |
+| View | The robot, its state and its map |
+| Control | Driving, settings, rooms |
+| Manage | Pairing, renaming, forgetting, the log and the raw data |
+
+A container on a network of its own does not hear a broadcast, so a robot can also be found by its address. That address has to be a private one.
 
 ## Invariants
 
 - A stored password matches the `:1:` form or the robot shows as needing a new pair.
 - The MQTT writer flushes each packet. A command left in the TLS buffer never reaches the robot.
 - No line is drawn across ground the robot was not seen to cross.
-- The UI does not import the MQTT client or the database.
-- Logs and commits do not contain the SQLite file or a TOML export.
+- The UI does not import the MQTT client or the database, and only `src/host` knows where it runs.
+- Logs and commits do not contain the database or an export.

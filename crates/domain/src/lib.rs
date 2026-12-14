@@ -14,7 +14,7 @@ pub use command::RobotCommand;
 pub use error::DomainError;
 pub use fault::Fault;
 pub use identity::{RobotId, RobotPassword};
-pub use layout::{Layout, RoomName, RoomNumber};
+pub use layout::{Layout, RoomLabel, RoomName, RoomNumber};
 pub use network::{LocalNetwork, Subnet};
 pub use notice::{Notice, NoticeInput, NoticeLevel, refusal_text};
 pub use position::{Capabilities, FloorPoint, FloorPose, Position, PositionSource, Run, RunKind};

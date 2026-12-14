@@ -1,6 +1,6 @@
+import { host } from "#host";
 import { useMemo, useState, type Ref } from "react";
 import { namesOf, numbersOf, type Layout } from "./layout";
-import { popupMenu } from "./native";
 import { RenameField } from "./RenameField";
 import type { Room } from "./rooms";
 
@@ -45,7 +45,7 @@ export function RoomLabels({ ref, rooms, layout, fixed, drawn, cleanable, onClea
               data-named={names[at] !== null}
               title={sizeText(room)}
               onClick={() =>
-                void popupMenu([
+                host.popupMenu([
                   ...numbers[at]
                     .filter((number) => cleanable.includes(number))
                     .slice(0, 1)

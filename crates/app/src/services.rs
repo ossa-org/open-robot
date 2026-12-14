@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use crate::ports::{
-    CredentialStorePort, FloorStorePort, LocalNetworkPort, PairingPort, RobotDiscoveryPort,
-    RobotGatewayPort, RobotRepositoryPort,
+    BackupPort, CredentialStorePort, FloorStorePort, LocalNetworkPort, PairingPort,
+    RobotDiscoveryPort, RobotGatewayPort, RobotRepositoryPort,
 };
 use crate::surveys::Surveys;
 
@@ -14,6 +14,7 @@ pub struct AppServices {
     pub robots: Arc<dyn RobotRepositoryPort>,
     pub credentials: Arc<dyn CredentialStorePort>,
     pub floors: Arc<dyn FloorStorePort>,
+    pub backups: Arc<dyn BackupPort>,
     pub gateway: Arc<dyn RobotGatewayPort>,
     pub surveys: Arc<Surveys>,
 }

@@ -1,0 +1,15 @@
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!src
+!src-tauri/Cargo.toml
+!src-tauri/src
+!index.html
+!package.json
+!pnpm-lock.yaml
+!tsconfig.json
+!vite.plugin.config.ts
+!THIRD-PARTY-LICENSES.txt
+!LICENSE-MIT
+!LICENSE-APACHE

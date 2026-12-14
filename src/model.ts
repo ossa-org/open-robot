@@ -1,5 +1,5 @@
 import { modelName } from "./robot/looks";
-import type { Command, Dashboard, PairedRobot, Run } from "./types";
+import type { Command, Dashboard, Level, PairedRobot, Run } from "./types";
 
 const PHASES: Record<string, string> = {
   idle: "Standing by",
@@ -18,6 +18,12 @@ export type Mood = "off" | "calm" | "busy" | "warning";
 
 export function robotName(robot: PairedRobot): string {
   return robot.name || modelName(robot.model) || "Roomba";
+}
+
+const LEVELS: Level[] = ["view", "control", "manage"];
+
+export function may(robot: PairedRobot, level: Level): boolean {
+  return LEVELS.indexOf(robot.level ?? "manage") >= LEVELS.indexOf(level);
 }
 
 /** The model to show beside the name, unless the name already says it. */

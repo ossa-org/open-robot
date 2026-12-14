@@ -1,10 +1,7 @@
 use std::sync::Arc;
 
 use open_robot_app::AppServices;
-use open_robot_infrastructure::{
-    LocalDataStore, MqttRobotGateway, SessionLog, SystemNetworkInterfaces, TlsPasswordClient,
-    UdpRobotDiscovery,
-};
+use open_robot_infrastructure::{RobotStore, SessionLog};
 use tauri::Manager;
 
 pub const LOG_FILE: &str = "session.jsonl";
@@ -23,22 +20,11 @@ impl AppState {
         let log =
             Arc::new(SessionLog::open(data_dir.join(LOG_FILE)).map_err(|error| error.to_string())?);
         crate::log::start(log.clone());
-        let db_path = LocalDataStore::path_in_directory(&data_dir);
-        let store = LocalDataStore::open(db_path)
+        let store = RobotStore::in_directory(&data_dir)
             .await
             .map_err(|error| error.to_string())?;
-
-        let services = AppServices {
-            networks: Arc::new(SystemNetworkInterfaces),
-            discovery: Arc::new(UdpRobotDiscovery),
-            pairing: Arc::new(TlsPasswordClient),
-            robots: Arc::new(store.robots),
-            credentials: Arc::new(store.credentials),
-            floors: Arc::new(store.floors),
-            gateway: Arc::new(MqttRobotGateway::with_log(log)),
-            surveys: Arc::default(),
-        };
-
-        Ok(Self { services })
+        Ok(Self {
+            services: open_robot_api::services(store, log),
+        })
     }
 }

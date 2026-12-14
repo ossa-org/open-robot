@@ -13,7 +13,7 @@ use tokio::sync::{Mutex, broadcast};
 use crate::commands::{ConnectRobot, ConnectRobotCommand, PairRobot, PairRobotCommand};
 use crate::error::AppError;
 use crate::ports::{
-    CommandOutcome, CommandRequest, CredentialStorePort, FloorStorePort, LinkState,
+    BackupPort, CommandOutcome, CommandRequest, CredentialStorePort, FloorStorePort, LinkState,
     LocalNetworkPort, PairingPort, ReportedField, RobotDiscoveryPort, RobotGatewayPort,
     RobotRepositoryPort, RobotSnapshot, RoomTarget, Setting, SettingChange, TrafficEntry,
 };
@@ -40,6 +40,14 @@ pub struct FakeDiscovery {
 impl RobotDiscoveryPort for FakeDiscovery {
     async fn discover(&self, _networks: &[LocalNetwork]) -> Result<Vec<DiscoveredRobot>, AppError> {
         Ok(self.robots.lock().await.clone())
+    }
+
+    async fn probe(&self, address: Ipv4Addr) -> Result<Option<DiscoveredRobot>, AppError> {
+        let robots = self.robots.lock().await;
+        Ok(robots
+            .iter()
+            .find(|robot| robot.address == address)
+            .cloned())
     }
 }
 
@@ -116,6 +124,19 @@ impl CredentialStorePort for FakeCredentials {
 
     async fn delete(&self, robot_id: &RobotId) -> Result<(), AppError> {
         self.passwords.lock().await.remove(robot_id.as_str());
+        Ok(())
+    }
+}
+
+struct NoBackups;
+
+#[async_trait]
+impl BackupPort for NoBackups {
+    async fn make(&self) -> Result<Vec<u8>, AppError> {
+        Ok(Vec::new())
+    }
+
+    async fn bring_in(&self, _bytes: &[u8]) -> Result<(), AppError> {
         Ok(())
     }
 }
@@ -381,6 +402,7 @@ impl FakeBundle {
             robots: robots.clone(),
             credentials: credentials.clone(),
             floors: floors.clone(),
+            backups: Arc::new(NoBackups),
             gateway: gateway.clone(),
             surveys: Arc::default(),
         };
