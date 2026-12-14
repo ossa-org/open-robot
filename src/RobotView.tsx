@@ -81,39 +81,48 @@ export function RobotView(props: RobotViewProps) {
   return (
     <section className="robot">
       <header className="toolbar" data-tauri-drag-region="deep">
-        <div className="toolbar-side">
-          {host.menuBar ? (
-            <button
-              type="button"
-              className={props.sidebarHidden ? "tool tool-after-lights" : "tool"}
-              title={props.sidebarHidden ? t("Show robots") : t("Hide robots")}
-              aria-label={t("Robots")}
-              aria-expanded={!props.sidebarHidden}
-              onClick={props.onToggleSidebar}
-            >
-              <PanelLeft size={17} strokeWidth={1.75} />
-            </button>
-          ) : props.onMenu ? (
-            <button type="button" className="tool" title={t("More")} aria-label={t("More")} onClick={props.onMenu}>
-              <MoreHorizontal size={17} strokeWidth={1.75} />
-            </button>
-          ) : null}
-        </div>
-        <div className="toolbar-title">
-          <h1>
-            {robotName(robot)}
-            {model ? <span className="toolbar-model"> {model}</span> : null}
-          </h1>
-          <div className="toolbar-state">
+        <div className="toolbar-lead">
+          <div className="toolbar-side">
+            {host.menuBar ? (
+              <button
+                type="button"
+                className={props.sidebarHidden ? "tool tool-after-lights" : "tool"}
+                title={props.sidebarHidden ? t("Show robots") : t("Hide robots")}
+                aria-label={t("Robots")}
+                aria-expanded={!props.sidebarHidden}
+                onClick={props.onToggleSidebar}
+              >
+                <PanelLeft size={17} strokeWidth={1.75} />
+              </button>
+            ) : props.onMenu ? (
+              <button type="button" className="tool" title={t("More")} aria-label={t("More")} onClick={props.onMenu}>
+                <MoreHorizontal size={17} strokeWidth={1.75} />
+              </button>
+            ) : null}
+          </div>
+          <div className="toolbar-title">
+            <h1>
+              {robotName(robot)}
+              {model ? <span className="toolbar-model"> {model}</span> : null}
+            </h1>
             <p className="status" data-tone={tone(dashboard)}>
               {statusText(dashboard)}
             </p>
-            {online && dashboard.batteryPercent !== null ? (
-              <Battery percent={dashboard.batteryPercent} charging={isCharging(dashboard)} />
-            ) : null}
           </div>
         </div>
+        {views.length > 1 ? (
+          <div className="tabs view-switch" role="group" aria-label={t("View")}>
+            {views.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={id === view} onClick={() => props.onView(id)}>
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="toolbar-side">
+          {online && dashboard.batteryPercent !== null ? (
+            <Battery percent={dashboard.batteryPercent} charging={isCharging(dashboard)} />
+          ) : null}
           <button
             type="button"
             className="tool"
@@ -126,16 +135,6 @@ export function RobotView(props: RobotViewProps) {
           </button>
         </div>
       </header>
-
-      {views.length > 1 ? (
-        <div className="tabs view-switch" role="group" aria-label={t("View")}>
-          {views.map(({ id, label }) => (
-            <button key={id} type="button" aria-pressed={id === view} onClick={() => props.onView(id)}>
-              {t(label)}
-            </button>
-          ))}
-        </div>
-      ) : null}
 
       <div className="stage" data-tauri-drag-region>
         {view === "log" ? (

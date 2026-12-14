@@ -74,7 +74,7 @@ export function mood(dashboard: Dashboard | undefined): Mood {
 
 export type Tone = "ready" | "working" | "charging" | "warning" | "waiting" | "off";
 
-/** How the mark beside the status looks. */
+/** Which colour the words of the status have. */
 export function tone(dashboard: Dashboard | undefined): Tone {
   if (!dashboard) {
     return "off";

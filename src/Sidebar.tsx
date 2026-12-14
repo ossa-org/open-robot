@@ -88,7 +88,7 @@ export function Sidebar(props: SidebarProps) {
               <span className="sidebar-text">
                 <span className="sidebar-name">{robotName(robot)}</span>
                 <span className="status" data-tone={tone(dashboard)}>
-                  <span className="sidebar-status">{statusText(dashboard)}</span>
+                  {statusText(dashboard)}
                 </span>
               </span>
             </button>
