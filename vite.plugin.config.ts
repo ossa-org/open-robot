@@ -4,12 +4,11 @@ import { defaultClientConditions, defineConfig, type Plugin } from "vite";
 
 const LANGUAGES = "src/languages";
 
-/** Loads the look of the portal first, and puts the icon and the languages where the portal finds them. */
+/** Loads the look of the portal first, and puts the languages where the portal finds them. */
 const openHome: Plugin = {
   name: "open-home",
   transformIndexHtml: () => [{ tag: "script", attrs: { src: "./open-home.js" }, injectTo: "head-prepend" }],
   generateBundle() {
-    this.emitFile({ type: "asset", fileName: "icon.svg", source: readFileSync("src-tauri/icons/logo.svg") });
     for (const file of readdirSync(LANGUAGES)) {
       this.emitFile({ type: "asset", fileName: `languages/${file}`, source: readFileSync(`${LANGUAGES}/${file}`) });
     }

@@ -191,7 +191,7 @@
   "The robot needs help": "De robot heeft hulp nodig",
   "The robot refused its rooms": "De robot weigerde zijn kamers",
   "The robot refused room {{number}}": "De robot weigerde kamer {{number}}",
-  "This robot only works through the iRobot cloud, so it can’t be used here.": "Deze robot werkt alleen via de iRobot-cloud en kan hier niet worden gebruikt.",
+  "The robot didn’t give its password. Hold Home until it plays a tune, or import a backup from an app where it works.": "De robot gaf zijn wachtwoord niet. Houd Home ingedrukt tot hij een deuntje speelt, of importeer een back-up uit een app waarin hij werkt.",
   "Time cleaning": "Schoonmaaktijd",
   "Times stuck": "Keer vastgezeten",
   "Today": "Vandaag",

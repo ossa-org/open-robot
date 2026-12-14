@@ -13,8 +13,8 @@ pub enum AppError {
     NotAnAddress,
     #[error("pairing failed: {0}")]
     Pairing(String),
-    #[error("this robot gives its password to the iRobot cloud only")]
-    CloudOnly,
+    #[error("the robot refused to give its password")]
+    PasswordRefused,
     #[error("robot connection failed: {0}")]
     Gateway(String),
     #[error("the robot is not reachable on this network")]
@@ -67,7 +67,7 @@ impl AppError {
             }
             Self::RobotNotConnected(_) => "not-connected",
             Self::Pairing(_) => "pairing",
-            Self::CloudOnly => "cloud-only",
+            Self::PasswordRefused => "password-refused",
             _ => "other",
         }
     }

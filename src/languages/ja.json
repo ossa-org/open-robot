@@ -191,7 +191,7 @@
   "The robot needs help": "ロボットに助けが必要です",
   "The robot refused its rooms": "ロボットが部屋を拒否しました",
   "The robot refused room {{number}}": "ロボットが部屋 {{number}} を拒否しました",
-  "This robot only works through the iRobot cloud, so it can’t be used here.": "このロボットは iRobot クラウド専用のため、ここでは使えません。",
+  "The robot didn’t give its password. Hold Home until it plays a tune, or import a backup from an app where it works.": "ロボットがパスワードを返しませんでした。メロディーが鳴るまで Home を押し続けるか、動作しているアプリのバックアップを読み込んでください。",
   "Time cleaning": "掃除時間",
   "Times stuck": "動けなくなった回数",
   "Today": "今日",

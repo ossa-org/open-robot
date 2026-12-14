@@ -191,7 +191,7 @@
   "The robot needs help": "机器人需要帮助",
   "The robot refused its rooms": "机器人拒绝了房间",
   "The robot refused room {{number}}": "机器人拒绝了房间 {{number}}",
-  "This robot only works through the iRobot cloud, so it can’t be used here.": "此机器人只能通过 iRobot 云使用，因此无法在这里使用。",
+  "The robot didn’t give its password. Hold Home until it plays a tune, or import a backup from an app where it works.": "机器人没有提供密码。请按住 Home 直到它播放提示音，或从可正常使用它的应用导入备份。",
   "Time cleaning": "清扫时长",
   "Times stuck": "被困次数",
   "Today": "今天",

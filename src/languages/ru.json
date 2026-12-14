@@ -191,7 +191,7 @@
   "The robot needs help": "Роботу нужна помощь",
   "The robot refused its rooms": "Робот отклонил комнаты",
   "The robot refused room {{number}}": "Робот отклонил комнату {{number}}",
-  "This robot only works through the iRobot cloud, so it can’t be used here.": "Этот робот работает только через облако iRobot, поэтому здесь его использовать нельзя.",
+  "The robot didn’t give its password. Hold Home until it plays a tune, or import a backup from an app where it works.": "Робот не сообщил пароль. Удерживайте Home, пока он не сыграет мелодию, или импортируйте резервную копию из приложения, где он работает.",
   "Time cleaning": "Время уборки",
   "Times stuck": "Застреваний",
   "Today": "Сегодня",

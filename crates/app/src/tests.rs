@@ -124,6 +124,49 @@ async fn pair_robot_command_stores_robot_and_credentials() {
     );
 }
 
+#[tokio::test]
+async fn a_pairing_that_fails_leaves_nothing_new_and_loses_nothing_old() {
+    let bundle = FakeBundle::new();
+    let robot = sample_discovered_robot();
+    let pairing = PairRobot::new(bundle.services.clone());
+    let pair = || {
+        pairing.execute(PairRobotCommand {
+            robot_id: robot.id.as_str().to_owned(),
+            address: robot.address.to_string(),
+            name: robot.name.clone(),
+            model: robot.model.clone(),
+        })
+    };
+
+    *bundle.pairing.fail.lock().await = true;
+    assert!(pair().await.is_err());
+    assert!(bundle.robots.robots.lock().await.is_empty());
+    assert!(bundle.credentials.passwords.lock().await.is_empty());
+
+    *bundle.pairing.fail.lock().await = false;
+    bundle
+        .pairing
+        .passwords
+        .lock()
+        .await
+        .insert(robot.address, sample_password());
+    pair().await.expect("pair after a failure");
+
+    *bundle.pairing.fail.lock().await = true;
+    assert!(pair().await.is_err());
+    assert_eq!(bundle.robots.robots.lock().await.len(), 1);
+    assert_eq!(
+        bundle
+            .credentials
+            .passwords
+            .lock()
+            .await
+            .get(robot.id.as_str())
+            .map(|password| password.expose().to_owned()),
+        Some(sample_password().expose().to_owned())
+    );
+}
+
 fn control(command: &str, region_id: Option<&str>) -> ControlRobotCommand {
     ControlRobotCommand {
         robot_id: ROBOT.to_owned(),

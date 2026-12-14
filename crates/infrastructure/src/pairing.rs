@@ -1,4 +1,4 @@
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::Pin;
 use std::time::Duration;
 
@@ -16,7 +16,7 @@ use crate::tls::roomba_tls_connector;
 const PASSWORD_PORT: u16 = 8883;
 const PASSWORD_REQUEST: [u8; 7] = [0xf0, 0x05, 0xef, 0xcc, 0x3b, 0x29, 0x00];
 const PASSWORD_MAGIC: [u8; 5] = [0xef, 0xcc, 0x3b, 0x29, 0x00];
-const CLOUD_ONLY_REPLY: [u8; 7] = [0xf0, 0x05, 0xef, 0xcc, 0x3b, 0x29, 0x03];
+const REFUSED_REPLY: [u8; 7] = [0xf0, 0x05, 0xef, 0xcc, 0x3b, 0x29, 0x03];
 /// Roomba replies with a 7-byte header then ~30 bytes of password (often 37 total).
 const MIN_PASSWORD_PACKET: usize = 8;
 const TARGET_PASSWORD_PACKET: usize = 37;
@@ -27,42 +27,47 @@ const ATTEMPT_PAUSE: Duration = Duration::from_secs(1);
 #[derive(Debug, Clone, Copy)]
 pub struct TlsPasswordClient;
 
-/// Keeps asking until the person has held HOME long enough for the robot to answer.
 #[async_trait]
 impl PairingPort for TlsPasswordClient {
     async fn retrieve_password(&self, address: Ipv4Addr) -> Result<RobotPassword, AppError> {
-        let deadline = Instant::now() + PAIRING_TIMEOUT;
-        let mut last_error = None;
         tracing::info!(%address, "pairing started");
-        loop {
-            let attempt = timeout(ATTEMPT_TIMEOUT, retrieve_password_inner(address))
-                .await
-                .unwrap_or_else(|_| {
-                    Err(AppError::Pairing(
-                        "the robot did not answer; hold HOME until it plays a tune".to_owned(),
-                    ))
-                });
-            match &attempt {
-                Ok(_) => tracing::info!(%address, "robot answered with its password"),
-                Err(error) if last_error.as_ref() != Some(error) => {
-                    tracing::warn!(%address, %error, "pairing attempt failed");
-                    last_error = Some(error.clone());
-                }
-                Err(_) => {}
-            }
-            if matches!(attempt, Ok(_) | Err(AppError::CloudOnly))
-                || Instant::now() + ATTEMPT_PAUSE >= deadline
-            {
-                return attempt;
-            }
-            sleep(ATTEMPT_PAUSE).await;
-        }
+        keep_asking(|| ask_once(SocketAddr::from((address, PASSWORD_PORT)))).await
     }
 }
 
-async fn retrieve_password_inner(address: Ipv4Addr) -> Result<RobotPassword, AppError> {
+/// Asks until the person has held HOME long enough for the robot to answer. A refusal is asked
+/// again too, because a robot also refuses while HOME has not been held.
+async fn keep_asking<A, F>(ask: A) -> Result<RobotPassword, AppError>
+where
+    A: Fn() -> F,
+    F: Future<Output = Result<RobotPassword, AppError>>,
+{
+    let deadline = Instant::now() + PAIRING_TIMEOUT;
+    let mut last_error = None;
+    loop {
+        let attempt = timeout(ATTEMPT_TIMEOUT, ask()).await.unwrap_or_else(|_| {
+            Err(AppError::Pairing(
+                "the robot did not answer; hold HOME until it plays a tune".to_owned(),
+            ))
+        });
+        match &attempt {
+            Ok(_) => tracing::info!("robot answered with its password"),
+            Err(error) if last_error.as_ref() != Some(error) => {
+                tracing::warn!(%error, "pairing attempt failed");
+                last_error = Some(error.clone());
+            }
+            Err(_) => {}
+        }
+        if attempt.is_ok() || Instant::now() + ATTEMPT_PAUSE >= deadline {
+            return attempt;
+        }
+        sleep(ATTEMPT_PAUSE).await;
+    }
+}
+
+async fn ask_once(robot: SocketAddr) -> Result<RobotPassword, AppError> {
     let connector = roomba_tls_connector().map_err(|error| AppError::Pairing(error.to_string()))?;
-    let tcp = TcpStream::connect((address, PASSWORD_PORT))
+    let tcp = TcpStream::connect(robot)
         .await
         .map_err(|error| AppError::Pairing(format!("tcp connect failed: {error}")))?;
     let ssl = Ssl::new(connector.context())
@@ -129,8 +134,8 @@ fn extract_password_bytes(buffer: &[u8]) -> Option<&[u8]> {
 }
 
 fn decode_password(buffer: &[u8]) -> Result<String, AppError> {
-    if buffer == CLOUD_ONLY_REPLY {
-        return Err(AppError::CloudOnly);
+    if buffer == REFUSED_REPLY {
+        return Err(AppError::PasswordRefused);
     }
     let password_bytes = extract_password_bytes(buffer).ok_or_else(|| {
         AppError::Pairing(
@@ -168,7 +173,15 @@ fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 }
 
 #[cfg(test)]
+#[path = "pairing_robot.rs"]
+mod robot;
+
+#[cfg(test)]
 mod tests {
+    use std::cell::Cell;
+    use std::future::pending;
+
+    use super::robot::{Answer, PASSWORD, robot};
     use super::*;
 
     #[test]
@@ -179,10 +192,117 @@ mod tests {
         assert_eq!(password, ":1:1486937829:gktkDoYpWaDxCfGh");
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn a_robot_that_refuses_until_home_is_held_is_asked_again() {
+        let asked = Cell::new(0);
+        let password = keep_asking(|| {
+            asked.set(asked.get() + 1);
+            let answer = if asked.get() < 10 {
+                Err(AppError::PasswordRefused)
+            } else {
+                Ok(RobotPassword::parse(":1:1486937829:gktkDoYpWaDxCfGh").expect("password"))
+            };
+            async { answer }
+        })
+        .await;
+        assert!(password.is_ok());
+        assert_eq!(asked.get(), 10);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_robot_that_never_gives_its_password_is_left_after_a_while() {
+        let started = Instant::now();
+        let refused = keep_asking(|| async { Err(AppError::PasswordRefused) }).await;
+        assert!(matches!(refused, Err(AppError::PasswordRefused)));
+        assert!(started.elapsed() <= PAIRING_TIMEOUT);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_robot_that_stays_silent_at_first_is_asked_again() {
+        let asked = Cell::new(0);
+        let password = keep_asking(|| {
+            asked.set(asked.get() + 1);
+            let is_silent = asked.get() < 3;
+            async move {
+                if is_silent {
+                    pending::<()>().await;
+                }
+                Ok(RobotPassword::parse(PASSWORD).expect("password"))
+            }
+        })
+        .await;
+        assert!(password.is_ok());
+        assert_eq!(asked.get(), 3);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_robot_that_is_always_silent_asks_for_home() {
+        let silent = keep_asking(pending).await.expect_err("silent");
+        assert!(silent.to_string().contains("hold HOME"));
+    }
+
+    #[tokio::test]
+    async fn home_held_after_the_first_question_still_pairs() {
+        let robot = robot([Answer::Refuses, Answer::Password]).await;
+        let password = keep_asking(|| ask_once(robot)).await.expect("password");
+        assert_eq!(password.expose(), PASSWORD);
+    }
+
+    #[tokio::test]
+    async fn a_robot_that_hangs_up_or_restarts_still_pairs() {
+        let robot = robot([Answer::HangsUp, Answer::SpeaksNoTls, Answer::Password]).await;
+        let password = keep_asking(|| ask_once(robot)).await.expect("password");
+        assert_eq!(password.expose(), PASSWORD);
+    }
+
+    #[tokio::test]
+    async fn a_password_in_pieces_is_put_together() {
+        let robot = robot([Answer::PasswordInPieces]).await;
+        let password = ask_once(robot).await.expect("password");
+        assert_eq!(password.expose(), PASSWORD);
+    }
+
+    #[tokio::test]
+    async fn a_robot_that_refuses_says_so() {
+        let robot = robot([Answer::Refuses]).await;
+        assert!(matches!(
+            ask_once(robot).await,
+            Err(AppError::PasswordRefused)
+        ));
+    }
+
+    #[tokio::test]
+    async fn an_unusable_answer_is_an_error_that_does_not_repeat_it() {
+        for answer in [
+            Answer::HangsUp,
+            Answer::NothingInside,
+            Answer::Blank,
+            Answer::CutShort,
+            Answer::Damaged,
+            Answer::SpeaksNoTls,
+        ] {
+            let robot = robot([answer]).await;
+            let error = ask_once(robot).await.expect_err("unusable");
+            assert!(matches!(error, AppError::Pairing(_)), "{answer:?}: {error}");
+            assert!(!error.to_string().contains("gktkDo"), "{answer:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_robot_that_is_not_there_is_an_error() {
+        let nobody = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+        let address = nobody.local_addr().expect("address");
+        drop(nobody);
+        assert!(matches!(ask_once(address).await, Err(AppError::Pairing(_))));
+    }
+
     #[test]
-    fn a_cloud_only_robot_is_told_apart_from_a_silent_one() {
-        assert!(is_complete(&CLOUD_ONLY_REPLY));
-        assert_eq!(decode_password(&CLOUD_ONLY_REPLY), Err(AppError::CloudOnly));
+    fn a_refusal_is_told_apart_from_a_silent_robot() {
+        assert!(is_complete(&REFUSED_REPLY));
+        assert_eq!(
+            decode_password(&REFUSED_REPLY),
+            Err(AppError::PasswordRefused)
+        );
         let refused = decode_password(&[0xf0, 0x05, 0xef, 0xcc, 0x3b, 0x29, 0x00]);
         assert!(matches!(refused, Err(AppError::Pairing(_))));
     }

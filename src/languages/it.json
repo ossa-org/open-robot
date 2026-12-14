@@ -191,7 +191,7 @@
   "The robot needs help": "Il robot ha bisogno di aiuto",
   "The robot refused its rooms": "Il robot ha rifiutato le stanze",
   "The robot refused room {{number}}": "Il robot ha rifiutato la stanza {{number}}",
-  "This robot only works through the iRobot cloud, so it can’t be used here.": "Questo robot funziona solo con il cloud iRobot, quindi qui non si può usare.",
+  "The robot didn’t give its password. Hold Home until it plays a tune, or import a backup from an app where it works.": "Il robot non ha fornito la password. Tieni premuto Home finché non suona una melodia, oppure importa un backup da un’app in cui funziona.",
   "Time cleaning": "Tempo di pulizia",
   "Times stuck": "Volte bloccato",
   "Today": "Oggi",

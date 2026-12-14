@@ -25,6 +25,7 @@ pnpm tauri dev
 cargo test -p open-robot-domain -p open-robot-app -p open-robot-infrastructure
 pnpm exec tsc --noEmit
 pnpm test
+pnpm test:coverage
 pnpm licenses:check
 pnpm package:plugin
 ```
@@ -62,6 +63,8 @@ pnpm package:plugin
 **Do not comment code.** Documentation comments on functions, types, and modules are fine. Enum variants, fields, and lines inside a body get none.
 
 **Show the reported shadow in Details.** Do not drop fields the dashboard does not understand. The gateway keeps the whole object.
+
+**Test what broke.** A fix comes with a test that fails without it, and the test plays what the person and the device do, in order. What another project says about a device never ends an attempt by itself: keep trying until the person stops or the time is up. `pnpm test:coverage` reports coverage with Istanbul and holds the line set in `vitest.config.ts`, which only goes up.
 
 ## Boundaries
 

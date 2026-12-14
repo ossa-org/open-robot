@@ -19,7 +19,7 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
   const [found, setFound] = useState<DiscoveredRobot[] | null>(null);
   const [chosen, setChosen] = useState(target);
   const [error, setError] = useState<string | null>(null);
-  const [cloudOnly, setCloudOnly] = useState(false);
+  const [isRefused, setIsRefused] = useState(false);
   const [round, setRound] = useState(0);
   const [address, setAddress] = useState("");
   const [isAsking, setIsAsking] = useState(false);
@@ -58,7 +58,7 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
         .then((robot) => active && onPaired(robot))
         .catch((reason) => {
           if (active) {
-            setCloudOnly(errorCode(reason) === "cloud-only");
+            setIsRefused(errorCode(reason) === "password-refused");
             setError(errorMessage(reason));
           }
         });
@@ -92,12 +92,12 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
       <Dialog label={t("Pair {{name}}", { name: robotName(chosen) })} onClose={onClose}>
         <RobotPicture sku={chosen.model} mood={error ? "warning" : "busy"} size={180} turnable />
         <h2>{error ? t("Pairing didn’t work") : t("Hold Home on {{name}}", { name: robotName(chosen) })}</h2>
-        <p>{pairingHint(cloudOnly, error !== null)}</p>
+        <p>{pairingHint(isRefused, error !== null)}</p>
         <div className="dialog-actions">
           <button type="button" className="push" onClick={onClose}>
             {t("Cancel")}
           </button>
-          {error && !cloudOnly ? (
+          {error ? (
             <button
               type="button"
               className="push push-main"
@@ -167,9 +167,9 @@ export function AddRobot({ paired, target, onPaired, onClose }: AddRobotProps) {
   );
 }
 
-function pairingHint(cloudOnly: boolean, failed: boolean): string {
-  if (cloudOnly) {
-    return t("This robot only works through the iRobot cloud, so it can’t be used here.");
+function pairingHint(isRefused: boolean, failed: boolean): string {
+  if (isRefused) {
+    return t("The robot didn’t give its password. Hold Home until it plays a tune, or import a backup from an app where it works.");
   }
   return failed
     ? t("Keep the robot on its base. Hold Home until it plays a tune, then let go.")

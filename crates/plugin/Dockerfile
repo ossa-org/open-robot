@@ -7,7 +7,6 @@ RUN npm install --global --allow-scripts=pnpm "$(node -p 'require("./package.jso
 COPY index.html tsconfig.json vite.plugin.config.ts ./
 COPY src ./src
 COPY crates/plugin/web ./crates/plugin/web
-COPY src-tauri/icons/logo.svg ./src-tauri/icons/logo.svg
 RUN pnpm exec vite build --config vite.plugin.config.ts
 
 FROM --platform=$BUILDPLATFORM rust:1.100-slim-bookworm AS plugin
