@@ -1,0 +1,46 @@
+[
+  {
+    "pattern": "^r(69[1-9])",
+    "look": "r694"
+  },
+  {
+    "pattern": "^r([67]\\d\\d)",
+    "look": "r600"
+  },
+  {
+    "pattern": "^r(8\\d\\d)",
+    "look": "r800"
+  },
+  {
+    "pattern": "^r(9\\d\\d)",
+    "look": "r900"
+  },
+  {
+    "pattern": "^e(\\d)",
+    "look": "e"
+  },
+  {
+    "pattern": "^i([678])",
+    "look": "i7"
+  },
+  {
+    "pattern": "^i(\\d)",
+    "look": "i3"
+  },
+  {
+    "pattern": "^j(\\d)",
+    "look": "j"
+  },
+  {
+    "pattern": "^c([79])",
+    "look": "j"
+  },
+  {
+    "pattern": "^s(\\d)",
+    "look": "s9"
+  },
+  {
+    "pattern": "^m(\\d)",
+    "look": "m6"
+  }
+]

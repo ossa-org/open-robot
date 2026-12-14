@@ -19,4 +19,4 @@ Only the newest version and `main` get fixes.
 - Reading from or writing to a robot the person has not paired
 - Anything that makes the app talk to a host outside the LAN
 
-The password is stored in a local SQLite file and the export contains it in plain text. Both are known and described in [ARCHITECTURE.md](ARCHITECTURE.md#data-stores). Weaknesses in the robot's own firmware belong to iRobot.
+The password is stored in a local SQLite file, or in the database of Open Home, and the export contains it in plain text. Both are known and described in [ARCHITECTURE.md](ARCHITECTURE.md#data-stores). Weaknesses in the robot's own firmware belong to iRobot.

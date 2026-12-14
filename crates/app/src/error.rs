@@ -9,6 +9,8 @@ pub enum AppError {
     Network(String),
     #[error("robot discovery failed: {0}")]
     Discovery(String),
+    #[error("that is no address in a home network")]
+    NotAnAddress,
     #[error("pairing failed: {0}")]
     Pairing(String),
     #[error("this robot gives its password to the iRobot cloud only")]

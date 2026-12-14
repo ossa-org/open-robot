@@ -19,3 +19,11 @@ export function roomsOfHome(past: Run[], current: Run[], layout: Layout): KnownR
     numbers: numbersOf(divided.rooms, layout),
   };
 }
+
+/** The names a person gave to the rooms that have a number of the robot. */
+export function labelsOf({ names, numbers }: KnownRooms): Layout["labels"] {
+  return numbers.flatMap((all, at) => {
+    const name = names[at];
+    return name ? all.map((number) => ({ number, name })) : [];
+  });
+}

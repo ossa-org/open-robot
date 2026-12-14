@@ -22,6 +22,7 @@ pnpm-debug.log*
 # Vite / frontend build output
 dist/
 dist-ssr/
+dist-plugin/
 .vite/
 .turbo/
 *.local
@@ -59,6 +60,7 @@ data/
 .local/
 
 # Secrets and environment
+*.openhome
 .env
 .env.*
 !.env.example

@@ -1,18 +1,20 @@
 use open_robot_domain::{
-    FloorPoint, Layout, MissionPhase, RobotCommand, RobotId, RoomCells, RoomName, Run, RunKind,
+    FloorPoint, Layout, MissionPhase, RobotCommand, RobotId, RoomCells, RoomLabel, RoomName, Run,
+    RunKind,
 };
 
 use crate::commands::{
     ArrangeRooms, ArrangeRoomsCommand, ChangeSetting, ChangeSettingCommand, ControlRobot,
-    ControlRobotCommand, ForgetRobot, ForgetRobotCommand, ImportRobots, ImportRobotsCommand,
-    PairRobot, PairRobotCommand, RecognizeRooms, RecognizeRoomsCommand, RenameRobot,
-    RenameRobotCommand, SurveyEnd, SurveyReport,
+    ControlRobotCommand, ForgetRobot, ForgetRobotCommand, PairRobot, PairRobotCommand,
+    RecognizeRooms, RecognizeRoomsCommand, RenameRobot, RenameRobotCommand, SurveyEnd,
+    SurveyReport,
 };
 use crate::dto::DashboardView;
+use crate::error::AppError;
 use crate::ports::{LinkState, RoomTarget};
 use crate::queries::{
-    DiscoverRobots, DiscoverRobotsQuery, ExportRobots, ExportRobotsQuery, GetDashboard,
-    GetDashboardQuery, GetLayout, GetLayoutQuery, ListPairedRobots, ListPairedRobotsQuery,
+    DiscoverRobots, DiscoverRobotsQuery, GetDashboard, GetDashboardQuery, GetLayout,
+    GetLayoutQuery, ListPairedRobots, ListPairedRobotsQuery,
 };
 use crate::recorder::FloorRecorder;
 use crate::testing::{FakeBundle, sample_discovered_robot, sample_password};
@@ -30,7 +32,7 @@ async fn discover_robots_query_returns_discovered_views() {
         .push(sample_discovered_robot());
 
     let result = DiscoverRobots::new(bundle.services)
-        .execute(DiscoverRobotsQuery)
+        .execute(DiscoverRobotsQuery::default())
         .await
         .expect("discovery query");
 
@@ -38,6 +40,26 @@ async fn discover_robots_query_returns_discovered_views() {
     assert_eq!(result[0].id, "ABCDEF0123456789");
     assert_eq!(result[0].address, "192.168.1.50");
     assert_eq!(result[0].discovery_method, "broadcast");
+}
+
+#[tokio::test]
+async fn a_robot_is_found_by_its_address() {
+    let bundle = FakeBundle::new();
+    let robot = sample_discovered_robot();
+    bundle.discovery.robots.lock().await.push(robot);
+    let look = async |address: &str| {
+        DiscoverRobots::new(bundle.services.clone())
+            .execute(DiscoverRobotsQuery {
+                address: Some(address.to_owned()),
+            })
+            .await
+            .map(|found| found.len())
+    };
+    assert_eq!(look(" 192.168.1.50 ").await, Ok(1));
+    assert_eq!(look("192.168.1.51").await, Ok(0));
+    for wrong in ["robot", "8.8.8.8", "192.168.1"] {
+        assert_eq!(look(wrong).await, Err(AppError::NotAnAddress), "{wrong}");
+    }
 }
 
 #[tokio::test]
@@ -51,7 +73,7 @@ async fn a_scan_follows_a_paired_robot_to_its_new_address() {
     moved.address = std::net::Ipv4Addr::new(192, 168, 1, 77);
     bundle.discovery.robots.lock().await.push(moved);
     DiscoverRobots::new(bundle.services.clone())
-        .execute(DiscoverRobotsQuery)
+        .execute(DiscoverRobotsQuery::default())
         .await
         .expect("scan");
     let robots = ListPairedRobots::new(bundle.services.clone())
@@ -593,62 +615,36 @@ async fn rename_robot_command_updates_local_name() {
 }
 
 #[tokio::test]
-async fn export_and_import_preserve_multi_robot_backup() {
-    let source = FakeBundle::new();
-    let first = sample_discovered_robot();
-    let second_id = open_robot_domain::RobotId::parse("FEDCBA9876543210").expect("id");
-    source
-        .pairing
-        .passwords
-        .lock()
-        .await
-        .insert(first.address, sample_password());
-    source
-        .pairing
-        .passwords
-        .lock()
-        .await
-        .insert(std::net::Ipv4Addr::new(192, 168, 1, 51), sample_password());
-
-    PairRobot::new(source.services.clone())
-        .execute(PairRobotCommand {
-            robot_id: first.id.as_str().to_owned(),
-            address: first.address.to_string(),
-            name: Some("One".to_owned()),
-            model: first.model.clone(),
+async fn a_robot_is_shown_with_the_names_a_person_gave_its_rooms() {
+    let bundle = FakeBundle::new().with_online_robot().await;
+    name_rooms(&bundle, &["7", "9"]).await;
+    if let Some(snapshot) = bundle.gateway.snapshots.lock().await.get_mut(ROBOT) {
+        snapshot.map_id = Some("home".to_owned());
+    }
+    let label = RoomLabel {
+        number: 9,
+        name: " Bathroom ".to_owned(),
+    };
+    ArrangeRooms::new(bundle.services.clone())
+        .execute(ArrangeRoomsCommand {
+            robot_id: ROBOT.to_owned(),
+            map_id: Some("home".to_owned()),
+            layout: Layout {
+                labels: vec![label],
+                ..Layout::default()
+            },
         })
         .await
-        .expect("pair one");
-    PairRobot::new(source.services.clone())
-        .execute(PairRobotCommand {
-            robot_id: second_id.as_str().to_owned(),
-            address: "192.168.1.51".to_owned(),
-            name: Some("Two".to_owned()),
-            model: Some("i715820".to_owned()),
+        .expect("arrange");
+    let dashboard = GetDashboard::new(bundle.services.clone())
+        .execute(GetDashboardQuery {
+            robot_id: ROBOT.to_owned(),
         })
         .await
-        .expect("pair two");
-
-    let backup = ExportRobots::new(source.services)
-        .execute(ExportRobotsQuery)
-        .await
-        .expect("export");
-    assert_eq!(backup.robots.len(), 2);
-
-    let target = FakeBundle::new();
-    let imported = ImportRobots::new(target.services.clone())
-        .execute(ImportRobotsCommand { backup })
-        .await
-        .expect("import");
-    assert_eq!(imported.len(), 2);
-    assert_eq!(
-        ListPairedRobots::new(target.services)
-            .execute(ListPairedRobotsQuery)
-            .await
-            .expect("list")
-            .len(),
-        2
-    );
+        .expect("dashboard");
+    let room = |id: &str| dashboard.snapshot.rooms.iter().find(|room| room.id == id);
+    assert_eq!(room("9").expect("room").name, "Bathroom");
+    assert_ne!(room("7").expect("room").name, "Bathroom");
 }
 
 #[tokio::test]

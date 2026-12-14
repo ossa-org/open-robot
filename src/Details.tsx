@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState, type KeyboardEvent } from "react";
 import { changeSetting, errorMessage, getDiagnostics } from "./api";
-import { mood, robotName } from "./model";
+import { may, mood, robotName } from "./model";
 import { groupFields, history } from "./reported";
 import { modelName } from "./robot/looks";
 import { RobotPicture } from "./robot/RobotPicture";
@@ -18,6 +18,13 @@ const SUPPLIES: Record<string, string> = {
 
 const TABS = ["Robot", "Settings", "History", "Data"] as const;
 
+type Tab = (typeof TABS)[number];
+
+/** What a person may see. The raw data of a robot says a lot about a home. */
+function tabsFor(robot: PairedRobot): readonly Tab[] {
+  return may(robot, "manage") ? TABS : may(robot, "control") ? TABS.slice(0, 2) : TABS.slice(0, 1);
+}
+
 type DetailsProps = {
   robot: PairedRobot;
   dashboard: Dashboard | undefined;
@@ -25,12 +32,18 @@ type DetailsProps = {
 };
 
 export function Details({ robot, dashboard, onRename }: DetailsProps) {
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Robot");
+  const tabs = tabsFor(robot);
+  const [chosen, setTab] = useState<Tab>("Robot");
+  const tab = tabs.includes(chosen) ? chosen : "Robot";
+  const isOpen = may(robot, "manage");
   const [fields, setFields] = useState<ReportedField[]>([]);
   const [filter, setFilter] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
     let active = true;
     const load = () =>
       getDiagnostics(robot.id)
@@ -47,7 +60,7 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
       active = false;
       window.clearInterval(timer);
     };
-  }, [robot.id]);
+  }, [robot.id, isOpen]);
 
   const sku = dashboard?.modelSku ?? robot.model;
   const facts = [
@@ -65,30 +78,32 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (step) {
       event.preventDefault();
-      const next = (TABS.indexOf(tab) + step + TABS.length) % TABS.length;
-      setTab(TABS[next]);
+      const next = (tabs.indexOf(tab) + step + tabs.length) % tabs.length;
+      setTab(tabs[next]);
       (event.currentTarget.children[next] as HTMLElement).focus();
     }
   };
 
   return (
     <aside className="details" aria-label="Details" data-tauri-drag-region>
-      <div className="tabs" role="tablist" aria-label="Details" onKeyDown={moveTab}>
-        {TABS.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="tab"
-            id={`tab-${name}`}
-            aria-selected={name === tab}
-            aria-controls="details-panel"
-            tabIndex={name === tab ? 0 : -1}
-            onClick={() => setTab(name)}
-          >
-            {name}
-          </button>
-        ))}
-      </div>
+      {tabs.length > 1 ? (
+        <div className="tabs" role="tablist" aria-label="Details" onKeyDown={moveTab}>
+          {tabs.map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              id={`tab-${name}`}
+              aria-selected={name === tab}
+              aria-controls="details-panel"
+              tabIndex={name === tab ? 0 : -1}
+              onClick={() => setTab(name)}
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         key={tab}
         className="details-panel"
@@ -104,9 +119,11 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
         ) : null}
         {tab === "Settings" ? (
           <>
-            <div className="settings">
-              <NameField key={`${robot.id}-${robotName(robot)}`} name={robotName(robot)} onRename={onRename} />
-            </div>
+            {isOpen ? (
+              <div className="settings">
+                <NameField key={`${robot.id}-${robotName(robot)}`} name={robotName(robot)} onRename={onRename} />
+              </div>
+            ) : null}
             <Settings
               key={robot.id}
               robotId={robot.id}
@@ -119,7 +136,7 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
           counters.length > 0 ? (
             <Facts rows={counters} />
           ) : (
-            <p className="details-empty">{error ?? "Nothing counted yet"}</p>
+            <p className="details-empty">{error ?? "No data yet"}</p>
           )
         ) : null}
         {tab === "Data" ? (
@@ -152,7 +169,7 @@ export function Details({ robot, dashboard, onRename }: DetailsProps) {
             ))}
             {groups.length === 0 ? (
               <p className="details-empty">
-                {error ?? (searching ? "No match" : "Nothing reported yet")}
+                {error ?? (searching ? "No match" : "No data yet")}
               </p>
             ) : null}
           </>
@@ -222,7 +239,7 @@ function Settings({ robotId, settings, online }: SettingsProps) {
 
   if (settings.length === 0) {
     return (
-      <p className="details-empty">{online ? "Nothing to change" : "Connect to see the settings"}</p>
+      <p className="details-empty">{online ? "Nothing to change" : "Not connected"}</p>
     );
   }
   return (

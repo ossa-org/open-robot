@@ -1,9 +1,11 @@
 import "./styles.css";
+import { host } from "#host";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { reportProblem } from "./api";
 import { App } from "./App";
 import { Crash } from "./Crash";
+import { MapWidget, widgetAsked } from "./MapWidget";
 
 window.addEventListener("contextmenu", (event) => {
   if (!(event.target instanceof HTMLInputElement)) {
@@ -16,12 +18,13 @@ window.addEventListener("unhandledrejection", (event) => reportProblem(event.rea
 
 const root = document.getElementById("root");
 if (root) {
-  document.documentElement.dataset.frame = navigator.userAgent.includes("Mac") ? "overlay" : "system";
-
-createRoot(root).render(
+  const widget = host.menuBar ? null : widgetAsked(window.location.search);
+  const system = navigator.userAgent.includes("Mac") ? "overlay" : "system";
+  document.documentElement.dataset.frame = widget ? "widget" : host.menuBar ? system : "view";
+  createRoot(root).render(
     <StrictMode>
       <Crash>
-        <App />
+        {widget ? <MapWidget {...widget} /> : <App />}
       </Crash>
     </StrictMode>,
   );

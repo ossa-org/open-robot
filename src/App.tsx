@@ -1,4 +1,4 @@
-import { listen } from "@tauri-apps/api/event";
+import { host } from "#host";
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { AddRobot } from "./AddRobot";
 import {
@@ -6,13 +6,10 @@ import {
   controlRobot,
   discoverRobots,
   errorMessage,
-  exportRobots,
-  exportText,
   forgetRobot,
   getDashboard,
   getLayout,
   getRuns,
-  importRobots,
   listRobots,
   recognizeRooms,
   type SurveyReport,
@@ -21,19 +18,11 @@ import {
 } from "./api";
 import { BuildMap } from "./BuildMap";
 import { RecognizeRooms } from "./RecognizeRooms";
-import { roomsOfHome } from "./roomsOfHome";
+import { labelsOf, roomsOfHome } from "./roomsOfHome";
 import { Details } from "./Details";
 import { NO_LAYOUT, type Layout } from "./layout";
 import { mapFile } from "./mapFile";
-import { ignoredText, robotName, runsOnMap } from "./model";
-import {
-  confirmExport,
-  confirmForget,
-  pickExportPath,
-  pickImportPath,
-  pickMapPath,
-  popupMenu,
-} from "./native";
+import { ignoredText, may, robotName, runsOnMap } from "./model";
 import { RobotPicture } from "./robot/RobotPicture";
 import { RobotView } from "./RobotView";
 import { Sidebar } from "./Sidebar";
@@ -42,24 +31,29 @@ import { storedView, storeView, type View } from "./view";
 import type { Command, Dashboard, Notice, PairedRobot, Run } from "./types";
 
 const MESSAGE_MS = 6000;
+const LABELS_MS = 1500;
 const ADVICE_MS = 10 * 60 * 1000;
 const SURVEY_POLL_MS = 3000;
+const MAP_FILE = { name: "Map", endings: ["json"] };
+
+const asked = () => new URLSearchParams(window.location.search).get("robot");
 
 type Sheet = { kind: "add"; target: PairedRobot | null } | { kind: "map" } | { kind: "rooms"; thorough: boolean } | null;
 
 export function App() {
   const [robots, setRobots] = useState<PairedRobot[] | null>(null);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState(asked);
   const [dashboards, setDashboards] = useState<Record<string, Dashboard>>({});
   const [runs, setRuns] = useState<Run[]>([]);
   const [kept, setKept] = useState<{ key: string; layout: Layout } | null>(null);
   const [pending, setPending] = useState<Command | null>(null);
   const [message, setMessage] = useState<Notice | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false);
+  const [opened, setOpened] = useState(host.menuBar === undefined);
   const [finding, setFinding] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [sidebarHidden, setSidebarHidden] = useState(host.menuBar === undefined);
+  const [mayAdd, setMayAdd] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [view, setView] = useState(storedView);
 
@@ -117,13 +111,16 @@ export function App() {
   }, [reload]);
 
   useEffect(() => {
-    const listening = listen<{ robotId: string }>("robot-changed", (event) =>
-      refresh(event.payload.robotId),
-    );
-    return () => {
-      void listening.then((stop) => stop());
-    };
-  }, [refresh]);
+    host.mayAdd().then(setMayAdd, () => undefined);
+  }, []);
+
+  const onChange = useEffectEvent((robotId: string | null) => {
+    for (const id of robotId ? [robotId] : Object.keys(dashboards)) {
+      void refresh(id);
+    }
+  });
+
+  useEffect(() => host.onRobotChanged(onChange), []);
 
   useEffect(() => {
     setMessage(null);
@@ -180,6 +177,21 @@ export function App() {
       warn(errorMessage(error));
     }
   }
+
+  const label = useEffectEvent(() => {
+    const labels = labelsOf(roomsOfHome(floor.past, floor.current, layout));
+    if (JSON.stringify(labels) !== JSON.stringify(layout.labels)) {
+      void arrange({ ...layout, labels });
+    }
+  });
+
+  useEffect(() => {
+    if (!selected || !may(selected, "control") || layout.numbers.length === 0) {
+      return;
+    }
+    const timer = window.setTimeout(label, LABELS_MS);
+    return () => window.clearTimeout(timer);
+  }, [selected?.id, layout, past]);
 
   useEffect(() => {
     if (!message) {
@@ -240,7 +252,7 @@ export function App() {
       const at = numbers.findIndex((all) => all.includes(Number(room.id)));
       return at < 0 ? [] : [{ ...room, name: names[at] ?? room.name }];
     });
-    void popupMenu(
+    host.popupMenu(
       (linked.length > 0 ? linked : known).map((room) => ({
         text: room.name,
         action: () => void command("start", room.id),
@@ -264,7 +276,7 @@ export function App() {
         setMessage({
           level: "warning",
           title: "The robot isn’t on this network",
-          detail: "Check that it has power and uses the same Wi‑Fi as this computer.",
+          detail: `Check that it has power and is on the same network as ${host.keeper}.`,
         });
       }
       await reload();
@@ -290,16 +302,25 @@ export function App() {
   }
 
   async function forget(robot: PairedRobot) {
-    if (await confirmForget(robotName(robot))) {
+    const isSure = await host.confirm({
+      title: `Forget ${robotName(robot)}?`,
+      text: `Its map and saved password are deleted from ${host.keeper}. To use it again, pair it.`,
+      action: "Forget",
+    });
+    if (isSure) {
       await forgetRobot(robot.id).catch((error) => warn(errorMessage(error)));
       await reload();
     }
   }
 
   async function exportAll() {
-    const path = (await confirmExport()) ? await pickExportPath() : null;
-    if (path) {
-      await exportRobots(path).catch((error) => warn(errorMessage(error)));
+    const isSure = await host.confirm({
+      title: "The export contains passwords",
+      text: "Anyone with this file can control your robots. Keep it somewhere private.",
+      action: "Export",
+    });
+    if (isSure) {
+      await host.menuBar?.exportAll().catch((error) => warn(errorMessage(error)));
     }
   }
 
@@ -307,18 +328,18 @@ export function App() {
     if (!selected || !hasMap) {
       return;
     }
-    const path = await pickMapPath(robotName(selected));
-    if (path) {
-      const contents = mapFile({ runs, live, mapId, rooms: dashboard?.rooms ?? [], layout });
-      await exportText(path, contents).catch((error) => warn(errorMessage(error)));
-    }
+    const contents = mapFile({ runs, live, mapId, rooms: dashboard?.rooms ?? [], layout });
+    const name = `${robotName(selected)} map`;
+    await host.saveText(name, MAP_FILE, contents).catch((error) => warn(errorMessage(error)));
   }
 
   async function importAll() {
-    const path = await pickImportPath();
-    if (path) {
-      await importRobots(path).catch((error) => warn(errorMessage(error)));
-      await reload();
+    try {
+      if (await host.menuBar?.importAll()) {
+        await reload();
+      }
+    } catch (error) {
+      warn(errorMessage(error));
     }
   }
 
@@ -328,7 +349,7 @@ export function App() {
       import: () => void importAll(),
       export: () => void exportAll(),
       exportMap: () => void exportMap(),
-      rename: () => setRenamingId(selectedId),
+      rename: () => selectedId && startRenaming(selectedId),
       map: () => dashboard?.keepsMaps && setSheet({ kind: "map" }),
       rooms: () => hasRooms && setSheet({ kind: "rooms", thorough: false }),
       "every-room": () => hasNumbers && setSheet({ kind: "rooms", thorough: true }),
@@ -339,35 +360,36 @@ export function App() {
     actions[id]?.();
   });
 
-  useEffect(() => {
-    const listening = listen<string>("menu", (event) => onMenuItem(event.payload));
-    return () => {
-      void listening.then((stop) => stop());
-    };
-  }, []);
+  useEffect(() => host.menuBar?.onItem(onMenuItem), []);
 
-  function showRobotMenu(robot: PairedRobot) {
-    void popupMenu([
-      { text: "Rename…", action: () => setRenamingId(robot.id) },
-      ...(dashboards[robot.id]?.keepsMaps
-        ? [
-            { text: "Build New Map…", action: () => setSheet({ kind: "map" }) },
-            ...(robot.id === selectedId
-              ? [
-                  ...(hasRooms
-                    ? [{ text: "Recognize Rooms…", action: () => setSheet({ kind: "rooms", thorough: false }) }]
-                    : []),
-                  ...(hasNumbers
-                    ? [{ text: "Map Every Room…", action: () => setSheet({ kind: "rooms", thorough: true }) }]
-                    : []),
-                  { text: "Export Map…", action: () => void exportMap() },
-                ]
-              : []),
-          ]
-        : []),
-      { text: "Forget…", action: () => void forget(robot) },
-    ]);
+  /** Inside Open Home the robots are listed by the portal, so a name is changed in the details. */
+  function startRenaming(id: string) {
+    if (host.menuBar) {
+      setSidebarHidden(false);
+      setRenamingId(id);
+    } else {
+      setDetailsOpen(true);
+    }
   }
+
+  function menuOf(robot: PairedRobot) {
+    const keepsMaps = dashboards[robot.id]?.keepsMaps ?? false;
+    const isShown = robot.id === selectedId;
+    const [steers, manages] = [may(robot, "control"), may(robot, "manage")];
+    const lookForRooms = (thorough: boolean) => () => setSheet({ kind: "rooms", thorough });
+    const choices: [boolean, string, () => void][] = [
+      [manages, "Rename…", () => startRenaming(robot.id)],
+      [steers && keepsMaps, "Build New Map…", () => setSheet({ kind: "map" })],
+      [steers && isShown && hasRooms, "Recognize Rooms…", lookForRooms(false)],
+      [steers && isShown && hasNumbers, "Map Every Room…", lookForRooms(true)],
+      [isShown && hasMap, "Export Map…", () => void exportMap()],
+      [!host.menuBar && mayAdd, "Add Robot…", () => setSheet({ kind: "add", target: null })],
+      [manages, "Forget…", () => void forget(robot)],
+    ];
+    return choices.filter(([fits]) => fits).map(([, text, action]) => ({ text, action }));
+  }
+
+  const canFind = mayAdd || dashboard?.trouble === "refusing";
 
   if (!opened) {
     return <Splash ready={robots !== null} onDone={() => setOpened(true)} />;
@@ -381,9 +403,9 @@ export function App() {
           selectedId={selectedId}
           renamingId={renamingId}
           onSelect={setSelectedId}
-          onMenu={showRobotMenu}
+          onMenu={(robot) => host.popupMenu(menuOf(robot))}
           onRename={(id, name) => void rename(id, name)}
-          onAdd={() => setSheet({ kind: "add", target: null })}
+          onAdd={mayAdd ? () => setSheet({ kind: "add", target: null }) : null}
         />
       )}
       <main className="content">
@@ -404,21 +426,26 @@ export function App() {
             detailsOpen={detailsOpen}
             onCommand={(name, regionId) => void command(name, regionId)}
             onChooseRoom={chooseRoom}
-            onFind={() => void find()}
+            onFind={canFind ? () => void find() : null}
+            onMenu={host.menuBar || menuOf(selected).length === 0 ? null : () => host.popupMenu(menuOf(selected))}
             onPair={() => setSheet({ kind: "add", target: selected })}
-            onToggleSidebar={() => setSidebarHidden(false)}
+            onToggleSidebar={() => setSidebarHidden((hidden) => !hidden)}
             onToggleDetails={() => setDetailsOpen((open) => !open)}
           />
         ) : robots ? (
           <section className="welcome" data-tauri-drag-region>
             <RobotPicture sku={null} mood="calm" size={260} turnable />
-            <button
-              type="button"
-              className="push push-main"
-              onClick={() => setSheet({ kind: "add", target: null })}
-            >
-              Add robot
-            </button>
+            {mayAdd ? (
+              <button
+                type="button"
+                className="push push-main"
+                onClick={() => setSheet({ kind: "add", target: null })}
+              >
+                Add robot
+              </button>
+            ) : (
+              <p>No robots shared with you</p>
+            )}
           </section>
         ) : null}
         {selected && detailsOpen ? (

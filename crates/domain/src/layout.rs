@@ -16,6 +16,14 @@ pub struct RoomNumber {
     pub number: u16,
 }
 
+/// The name a person gave to a room that the robot knows by a number. The interface finds out which
+/// room is which, because only it knows where the walls are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoomLabel {
+    pub number: u16,
+    pub name: String,
+}
+
 /// What a person told about the rooms on one map. The rooms themselves are estimated anew from
 /// the drives, so everything here refers to places and not to rooms. `walls` are drawn by the
 /// person, and an estimated wall that lies on a line in `gone` is not there. `numbers` come from
@@ -28,6 +36,7 @@ pub struct Layout {
     pub walls: Vec<[FloorPoint; 2]>,
     pub gone: Vec<[FloorPoint; 2]>,
     pub numbers: Vec<RoomNumber>,
+    pub labels: Vec<RoomLabel>,
 }
 
 impl Layout {
@@ -38,6 +47,10 @@ impl Layout {
             room.name = room.name.trim().chars().take(LONGEST_NAME).collect();
         }
         self.names.retain(|room| !room.name.is_empty());
+        for label in &mut self.labels {
+            label.name = label.name.trim().chars().take(LONGEST_NAME).collect();
+        }
+        self.labels.retain(|label| !label.name.is_empty());
         self
     }
 }

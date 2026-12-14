@@ -1,247 +1,114 @@
+use std::cmp::Reverse;
+
 use async_trait::async_trait;
 use open_robot_app::{AppError, FloorStorePort, RoomTarget};
-use open_robot_domain::{FloorPoint, Layout, RobotId, RoomName, RoomNumber, Run, RunKind};
-use sea_orm::sea_query::OnConflict;
-use sea_orm::{
-    ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
-    QueryFilter, QueryOrder, QuerySelect, Schema, Statement,
+use open_robot_domain::{
+    FloorPoint, Layout, RobotId, RoomLabel, RoomName, RoomNumber, Run, RunKind,
 };
 use serde::{Deserialize, Serialize};
 
-use super::floor_entities::{layout, room, run};
+use super::{LAYOUTS, ROOMS, RUNS, RobotStore, delete, failed, owned, put, read};
 
-const RUNS_KEPT: u64 = 60;
+const RUNS_KEPT: usize = 60;
 
-/// Recorded runs and remembered rooms, next to the robots they belong to.
-#[derive(Debug, Clone)]
-pub struct SqliteFloorStore {
-    connection: DatabaseConnection,
+type Point = (i32, i32);
+type Line = [Point; 2];
+
+fn pair(point: FloorPoint) -> Point {
+    (point.x_mm, point.y_mm)
 }
 
-impl SqliteFloorStore {
-    pub fn new(connection: DatabaseConnection) -> Self {
-        Self { connection }
-    }
+fn place((x_mm, y_mm): Point) -> FloorPoint {
+    FloorPoint { x_mm, y_mm }
+}
 
-    pub async fn migrate(connection: &DatabaseConnection) -> Result<(), AppError> {
-        let backend = connection.get_database_backend();
-        let schema = Schema::new(backend);
-        for mut table in [
-            schema.create_table_from_entity(run::Entity),
-            schema.create_table_from_entity(room::Entity),
-            schema.create_table_from_entity(layout::Entity),
-        ] {
-            table.if_not_exists();
-            connection.execute(&table).await.map_err(storage)?;
-        }
-        add_column(connection, "rooms", "map_version", "TEXT").await?;
-        add_column(connection, "runs", "room", "INTEGER").await
-    }
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct StoredRun {
+    pub mission_id: String,
+    pub is_mapping: bool,
+    pub map_id: Option<String>,
+    pub started_at: u64,
+    pub room: Option<u16>,
+    pub segments: Vec<Vec<Point>>,
+}
 
-    async fn prune(&self, robot_id: &RobotId) -> Result<(), DbErr> {
-        let oldest_kept: Option<i64> = run::Entity::find()
-            .select_only()
-            .column(run::Column::StartedAt)
-            .filter(run::Column::RobotId.eq(robot_id.as_str()))
-            .order_by_desc(run::Column::StartedAt)
-            .offset(RUNS_KEPT - 1)
-            .limit(1)
-            .into_tuple()
-            .one(&self.connection)
-            .await?;
-        if let Some(oldest_kept) = oldest_kept {
-            run::Entity::delete_many()
-                .filter(run::Column::RobotId.eq(robot_id.as_str()))
-                .filter(run::Column::StartedAt.lt(oldest_kept))
-                .exec(&self.connection)
-                .await?;
+impl From<&Run> for StoredRun {
+    fn from(run: &Run) -> Self {
+        Self {
+            mission_id: run.mission_id.clone(),
+            is_mapping: run.kind == RunKind::Mapping,
+            map_id: run.map_id.clone(),
+            started_at: run.started_at,
+            room: run.room,
+            segments: run
+                .segments
+                .iter()
+                .map(|segment| segment.iter().copied().map(pair).collect())
+                .collect(),
         }
-        Ok(())
     }
 }
 
-#[async_trait]
-impl FloorStorePort for SqliteFloorStore {
-    async fn save_run(&self, robot_id: &RobotId, run: &Run) -> Result<(), AppError> {
-        let segments: Vec<Vec<(i32, i32)>> = run
-            .segments
-            .iter()
-            .map(|segment| {
-                segment
-                    .iter()
-                    .map(|point| (point.x_mm, point.y_mm))
-                    .collect()
-            })
-            .collect();
-        let model = run::ActiveModel {
-            robot_id: Set(robot_id.as_str().to_owned()),
-            mission_id: Set(run.mission_id.clone()),
-            kind: Set(match run.kind {
-                RunKind::Clean => "clean".to_owned(),
-                RunKind::Mapping => "mapping".to_owned(),
-            }),
-            map_id: Set(run.map_id.clone()),
-            started_at: Set(i64::try_from(run.started_at).unwrap_or(i64::MAX)),
-            room: Set(run.room.map(i32::from)),
-            segments: Set(serde_json::to_string(&segments)
-                .map_err(|error| AppError::Storage(error.to_string()))?),
-        };
-        run::Entity::insert(model)
-            .on_conflict(
-                OnConflict::columns([run::Column::RobotId, run::Column::MissionId])
-                    .update_columns([run::Column::MapId, run::Column::Segments])
-                    .to_owned(),
-            )
-            .exec_without_returning(&self.connection)
-            .await
-            .map_err(storage)?;
-        self.prune(robot_id).await.map_err(storage)
-    }
-
-    async fn runs(&self, robot_id: &RobotId) -> Result<Vec<Run>, AppError> {
-        run::Entity::find()
-            .filter(run::Column::RobotId.eq(robot_id.as_str()))
-            .order_by_desc(run::Column::StartedAt)
-            .all(&self.connection)
-            .await
-            .map_err(storage)?
-            .into_iter()
-            .map(read_run)
-            .collect()
-    }
-
-    async fn save_rooms(&self, robot_id: &RobotId, rooms: &[RoomTarget]) -> Result<(), AppError> {
-        if rooms.is_empty() {
-            return Ok(());
+impl From<StoredRun> for Run {
+    fn from(stored: StoredRun) -> Self {
+        Self {
+            mission_id: stored.mission_id,
+            kind: if stored.is_mapping {
+                RunKind::Mapping
+            } else {
+                RunKind::Clean
+            },
+            map_id: stored.map_id,
+            started_at: stored.started_at,
+            room: stored.room,
+            segments: stored
+                .segments
+                .into_iter()
+                .map(|segment| segment.into_iter().map(place).collect())
+                .collect(),
         }
-        let mut updated = vec![room::Column::Name, room::Column::Kind];
-        if rooms.iter().all(|room| room.map_version.is_some()) {
-            updated.push(room::Column::MapVersion);
-        }
-        let models = rooms.iter().map(|room| room::ActiveModel {
-            robot_id: Set(robot_id.as_str().to_owned()),
-            map_id: Set(room.map_id.clone()),
-            room_id: Set(room.id.clone()),
-            name: Set(room.name.clone()),
-            kind: Set(room.kind.clone()),
-            map_version: Set(room.map_version.clone()),
-        });
-        room::Entity::insert_many(models)
-            .on_conflict(
-                OnConflict::columns([
-                    room::Column::RobotId,
-                    room::Column::MapId,
-                    room::Column::RoomId,
-                ])
-                .update_columns(updated)
-                .to_owned(),
-            )
-            .exec_without_returning(&self.connection)
-            .await
-            .map_err(storage)?;
-        Ok(())
-    }
-
-    async fn rooms(&self, robot_id: &RobotId) -> Result<Vec<RoomTarget>, AppError> {
-        Ok(room::Entity::find()
-            .filter(room::Column::RobotId.eq(robot_id.as_str()))
-            .all(&self.connection)
-            .await
-            .map_err(storage)?
-            .into_iter()
-            .map(|room| RoomTarget {
-                id: room.room_id,
-                name: room.name,
-                kind: room.kind,
-                map_id: room.map_id,
-                map_version: room.map_version,
-            })
-            .collect())
-    }
-
-    async fn save_layout(
-        &self,
-        robot_id: &RobotId,
-        map_id: Option<&str>,
-        layout: &Layout,
-    ) -> Result<(), AppError> {
-        let contents = serde_json::to_string(&StoredLayout::from(layout))
-            .map_err(|error| AppError::Storage(error.to_string()))?;
-        layout::Entity::insert(layout::ActiveModel {
-            robot_id: Set(robot_id.as_str().to_owned()),
-            map_id: Set(map_id.unwrap_or_default().to_owned()),
-            contents: Set(contents),
-        })
-        .on_conflict(
-            OnConflict::columns([layout::Column::RobotId, layout::Column::MapId])
-                .update_column(layout::Column::Contents)
-                .to_owned(),
-        )
-        .exec_without_returning(&self.connection)
-        .await
-        .map_err(storage)?;
-        Ok(())
-    }
-
-    async fn layout(&self, robot_id: &RobotId, map_id: Option<&str>) -> Result<Layout, AppError> {
-        let key = (
-            robot_id.as_str().to_owned(),
-            map_id.unwrap_or_default().to_owned(),
-        );
-        let Some(found) = layout::Entity::find_by_id(key)
-            .one(&self.connection)
-            .await
-            .map_err(storage)?
-        else {
-            return Ok(Layout::default());
-        };
-        serde_json::from_str::<StoredLayout>(&found.contents)
-            .map(Layout::from)
-            .map_err(|error| AppError::Storage(error.to_string()))
-    }
-
-    async fn forget(&self, robot_id: &RobotId) -> Result<(), AppError> {
-        run::Entity::delete_many()
-            .filter(run::Column::RobotId.eq(robot_id.as_str()))
-            .exec(&self.connection)
-            .await
-            .map_err(storage)?;
-        layout::Entity::delete_many()
-            .filter(layout::Column::RobotId.eq(robot_id.as_str()))
-            .exec(&self.connection)
-            .await
-            .map_err(storage)?;
-        room::Entity::delete_many()
-            .filter(room::Column::RobotId.eq(robot_id.as_str()))
-            .exec(&self.connection)
-            .await
-            .map_err(storage)?;
-        Ok(())
     }
 }
 
-/// A layout as it is written to the database.
-#[derive(Debug, Serialize, Deserialize)]
-struct StoredLayout {
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct StoredRoom {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub map_id: String,
+    pub map_version: Option<String>,
+}
+
+impl From<StoredRoom> for RoomTarget {
+    fn from(stored: StoredRoom) -> Self {
+        Self {
+            id: stored.id,
+            name: stored.name,
+            kind: stored.kind,
+            map_id: stored.map_id,
+            map_version: stored.map_version,
+        }
+    }
+}
+
+/// What a person told about the rooms of one map.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct StoredLayout {
     names: Vec<(i32, i32, String)>,
-    dividers: Vec<[(i32, i32); 2]>,
-    joins: Vec<[(i32, i32); 2]>,
-    #[serde(default)]
-    walls: Vec<[(i32, i32); 2]>,
-    #[serde(default)]
-    gone: Vec<[(i32, i32); 2]>,
-    #[serde(default)]
+    dividers: Vec<Line>,
+    joins: Vec<Line>,
+    walls: Vec<Line>,
+    gone: Vec<Line>,
     numbers: Vec<(i32, i32, u16)>,
+    labels: Vec<(u16, String)>,
 }
 
 impl From<&Layout> for StoredLayout {
     fn from(layout: &Layout) -> Self {
-        let pairs = |lines: &[[FloorPoint; 2]]| {
-            lines
-                .iter()
-                .map(|line| line.map(|point| (point.x_mm, point.y_mm)))
-                .collect()
-        };
+        let pairs = |lines: &[[FloorPoint; 2]]| lines.iter().map(|line| line.map(pair)).collect();
         Self {
             names: layout
                 .names
@@ -257,18 +124,18 @@ impl From<&Layout> for StoredLayout {
                 .iter()
                 .map(|room| (room.place.x_mm, room.place.y_mm, room.number))
                 .collect(),
+            labels: layout
+                .labels
+                .iter()
+                .map(|label| (label.number, label.name.clone()))
+                .collect(),
         }
     }
 }
 
 impl From<StoredLayout> for Layout {
     fn from(stored: StoredLayout) -> Self {
-        let lines = |pairs: Vec<[(i32, i32); 2]>| {
-            pairs
-                .into_iter()
-                .map(|pair| pair.map(|(x_mm, y_mm)| FloorPoint { x_mm, y_mm }))
-                .collect()
-        };
+        let lines = |lines: Vec<Line>| lines.into_iter().map(|line| line.map(place)).collect();
         Self {
             names: stored
                 .names
@@ -290,75 +157,135 @@ impl From<StoredLayout> for Layout {
                     number,
                 })
                 .collect(),
+            labels: stored
+                .labels
+                .into_iter()
+                .map(|(number, name)| RoomLabel { number, name })
+                .collect(),
         }
     }
 }
 
-/// Databases made before rooms carried a map version lack the column.
-/// Databases of earlier versions lack the columns that were added since.
-async fn add_column(
-    connection: &DatabaseConnection,
-    table: &str,
-    column: &str,
-    kind: &str,
-) -> Result<(), AppError> {
-    let backend = connection.get_database_backend();
-    let columns = connection
-        .query_all_raw(Statement::from_string(
-            backend,
-            format!("SELECT name FROM pragma_table_info('{table}')"),
-        ))
-        .await
-        .map_err(storage)?;
-    let present = columns
-        .iter()
-        .filter_map(|row| row.try_get::<String>("", "name").ok())
-        .any(|name| name == column);
-    if !present {
-        connection
-            .execute_raw(Statement::from_string(
-                backend,
-                format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"),
-            ))
-            .await
-            .map_err(storage)?;
-    }
-    Ok(())
+pub(super) fn run_key(robot_id: &RobotId, mission_id: &str) -> String {
+    format!("{}{mission_id}", owned(robot_id))
 }
 
-fn read_run(model: run::Model) -> Result<Run, AppError> {
-    let segments: Vec<Vec<(i32, i32)>> = serde_json::from_str(&model.segments)
-        .map_err(|error| AppError::Storage(error.to_string()))?;
-    Ok(Run {
-        mission_id: model.mission_id,
-        kind: if model.kind == "mapping" {
-            RunKind::Mapping
-        } else {
-            RunKind::Clean
-        },
-        map_id: model.map_id,
-        started_at: u64::try_from(model.started_at).unwrap_or(0),
-        room: model.room.and_then(|room| u16::try_from(room).ok()),
-        segments: segments
+pub(super) fn room_key(robot_id: &RobotId, room: &StoredRoom) -> String {
+    format!("{}{}:{}", owned(robot_id), room.map_id, room.id)
+}
+
+pub(super) fn layout_key(robot_id: &RobotId, map_id: Option<&str>) -> String {
+    format!("{}{}", owned(robot_id), map_id.unwrap_or_default())
+}
+
+impl RobotStore {
+    /// Newest first.
+    async fn stored_runs(&self, robot_id: &RobotId) -> Result<Vec<StoredRun>, AppError> {
+        let documents = self.documents.list(RUNS, &owned(robot_id)).await;
+        let mut runs = documents
+            .map_err(failed)?
             .into_iter()
-            .map(|segment| {
-                segment
-                    .into_iter()
-                    .map(|(x_mm, y_mm)| FloorPoint { x_mm, y_mm })
-                    .collect()
-            })
-            .collect(),
-    })
+            .map(|document| read::<StoredRun>(document.value))
+            .collect::<Result<Vec<_>, _>>()?;
+        runs.sort_by_key(|run| Reverse(run.started_at));
+        Ok(runs)
+    }
 }
 
-fn storage(error: DbErr) -> AppError {
-    AppError::Storage(error.to_string())
+#[async_trait]
+impl FloorStorePort for RobotStore {
+    async fn save_run(&self, robot_id: &RobotId, run: &Run) -> Result<(), AppError> {
+        let key = run_key(robot_id, &run.mission_id);
+        let known = self.documents.get(RUNS, &key).await.map_err(failed)?;
+        let mut changes = Vec::new();
+        let mut stored = StoredRun::from(run);
+        if let Some(known) = known {
+            let known: StoredRun = read(known)?;
+            stored.is_mapping = known.is_mapping;
+            stored.started_at = known.started_at;
+            stored.room = known.room;
+        } else {
+            let older = self.stored_runs(robot_id).await?;
+            let surplus = older.iter().skip(RUNS_KEPT - 1);
+            changes.extend(surplus.map(|old| delete(RUNS, run_key(robot_id, &old.mission_id))));
+        }
+        changes.push(put(RUNS, key, &stored)?);
+        self.documents.apply(changes).await.map_err(failed)
+    }
+
+    async fn runs(&self, robot_id: &RobotId) -> Result<Vec<Run>, AppError> {
+        let runs = self.stored_runs(robot_id).await?;
+        Ok(runs.into_iter().map(Run::from).collect())
+    }
+
+    async fn save_rooms(&self, robot_id: &RobotId, rooms: &[RoomTarget]) -> Result<(), AppError> {
+        let known = self.rooms(robot_id).await?;
+        let mut changes = Vec::with_capacity(rooms.len());
+        for room in rooms {
+            let kept = known
+                .iter()
+                .find(|old| old.id == room.id && old.map_id == room.map_id)
+                .and_then(|old| old.map_version.clone());
+            let stored = StoredRoom {
+                id: room.id.clone(),
+                name: room.name.clone(),
+                kind: room.kind.clone(),
+                map_id: room.map_id.clone(),
+                map_version: room.map_version.clone().or(kept),
+            };
+            changes.push(put(ROOMS, room_key(robot_id, &stored), &stored)?);
+        }
+        self.documents.apply(changes).await.map_err(failed)
+    }
+
+    async fn rooms(&self, robot_id: &RobotId) -> Result<Vec<RoomTarget>, AppError> {
+        self.documents
+            .list(ROOMS, &owned(robot_id))
+            .await
+            .map_err(failed)?
+            .into_iter()
+            .map(|document| read::<StoredRoom>(document.value).map(RoomTarget::from))
+            .collect()
+    }
+
+    async fn save_layout(
+        &self,
+        robot_id: &RobotId,
+        map_id: Option<&str>,
+        layout: &Layout,
+    ) -> Result<(), AppError> {
+        let key = layout_key(robot_id, map_id);
+        let change = put(LAYOUTS, key, &StoredLayout::from(layout))?;
+        self.documents.apply(vec![change]).await.map_err(failed)
+    }
+
+    async fn layout(&self, robot_id: &RobotId, map_id: Option<&str>) -> Result<Layout, AppError> {
+        let found = self
+            .documents
+            .get(LAYOUTS, &layout_key(robot_id, map_id))
+            .await
+            .map_err(failed)?;
+        found.map_or_else(
+            || Ok(Layout::default()),
+            |value| read::<StoredLayout>(value).map(Layout::from),
+        )
+    }
+
+    async fn forget(&self, robot_id: &RobotId) -> Result<(), AppError> {
+        let mut changes = Vec::new();
+        for collection in [RUNS, ROOMS, LAYOUTS] {
+            let documents = self.documents.list(collection, &owned(robot_id)).await;
+            let documents = documents.map_err(failed)?.into_iter();
+            changes.extend(documents.map(|document| delete(collection, document.key)));
+        }
+        self.documents.apply(changes).await.map_err(failed)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::storage::LocalDataStore;
+    use crate::storage::in_memory;
 
     fn robot(id: &str) -> RobotId {
         RobotId::parse(id).expect("id")
@@ -380,16 +307,17 @@ mod tests {
         }
     }
 
-    async fn store() -> SqliteFloorStore {
-        LocalDataStore::open_in_memory().await.expect("open").floors
-    }
-
     #[tokio::test]
     async fn a_growing_run_stays_one_run() {
-        let store = store().await;
+        let store = in_memory();
         let id = robot("A1");
         store.save_run(&id, &run("m1", 5, 3)).await.expect("first");
-        store.save_run(&id, &run("m1", 5, 8)).await.expect("second");
+        let later = Run {
+            kind: RunKind::Clean,
+            room: None,
+            ..run("m1", 6, 8)
+        };
+        store.save_run(&id, &later).await.expect("second");
         store.save_run(&id, &run("m2", 9, 1)).await.expect("other");
         let runs = store.runs(&id).await.expect("runs");
         assert_eq!(runs, vec![run("m2", 9, 1), run("m1", 5, 8)]);
@@ -397,23 +325,23 @@ mod tests {
 
     #[tokio::test]
     async fn old_runs_are_dropped() {
-        let store = store().await;
+        let store = in_memory();
         let id = robot("A1");
-        for index in 0..RUNS_KEPT + 5 {
+        for index in 0..RUNS_KEPT as u64 + 5 {
             store
                 .save_run(&id, &run(&format!("m{index}"), index, 1))
                 .await
                 .expect("save");
         }
         let runs = store.runs(&id).await.expect("runs");
-        assert_eq!(runs.len() as u64, RUNS_KEPT);
+        assert_eq!(runs.len(), RUNS_KEPT);
         assert_eq!(runs[0].mission_id, format!("m{}", RUNS_KEPT + 4));
     }
 
     #[tokio::test]
     async fn rooms_are_updated_in_place_and_forgotten_with_the_robot() {
-        let store = store().await;
-        let (first, second) = (robot("A1"), robot("B2"));
+        let store = in_memory();
+        let (first, second) = (robot("A1"), robot("A12"));
         let mut room = RoomTarget {
             id: "5".to_owned(),
             name: "Room 5".to_owned(),
@@ -421,14 +349,9 @@ mod tests {
             map_id: "home".to_owned(),
             map_version: Some("v1".to_owned()),
         };
-        store
-            .save_rooms(&first, &[room.clone()])
-            .await
-            .expect("save");
-        store
-            .save_rooms(&second, &[room.clone()])
-            .await
-            .expect("save");
+        for id in [&first, &second] {
+            store.save_rooms(id, &[room.clone()]).await.expect("save");
+        }
         room.name = "Kitchen".to_owned();
         let refused = RoomTarget {
             map_version: None,
@@ -444,7 +367,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_layout_is_replaced_and_forgotten_with_the_robot() {
-        let store = store().await;
+        let store = in_memory();
         let id = robot("A1");
         let point = |x_mm, y_mm| FloorPoint { x_mm, y_mm };
         let mut layout = Layout {
@@ -460,6 +383,10 @@ mod tests {
                 place: point(4, 5),
                 number: 7,
             }],
+            labels: vec![RoomLabel {
+                number: 7,
+                name: "Kitchen".to_owned(),
+            }],
         };
         store.save_layout(&id, None, &layout).await.expect("first");
         layout.joins.clear();
@@ -468,37 +395,8 @@ mod tests {
         let other = store.layout(&id, Some("home")).await.expect("other map");
         assert_eq!(other, Layout::default());
 
-        let before_walls = r#"{"names":[],"dividers":[],"joins":[]}"#;
-        let stored: StoredLayout = serde_json::from_str(before_walls).expect("older layout");
-        assert_eq!(Layout::from(stored), Layout::default());
-
         store.forget(&id).await.expect("forget");
         let gone = store.layout(&id, None).await.expect("forgotten");
         assert_eq!(gone, Layout::default());
-    }
-
-    #[tokio::test]
-    async fn an_older_database_gains_the_new_columns() {
-        let store = store().await;
-        for sql in [
-            "DROP TABLE rooms",
-            "CREATE TABLE rooms (robot_id TEXT NOT NULL, map_id TEXT NOT NULL, room_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (robot_id, map_id, room_id))",
-            "INSERT INTO rooms VALUES ('A1', 'home', '5', 'Kitchen', 'rid')",
-            "DROP TABLE runs",
-            "CREATE TABLE runs (robot_id TEXT NOT NULL, mission_id TEXT NOT NULL, kind TEXT NOT NULL, map_id TEXT, started_at INTEGER NOT NULL, segments TEXT NOT NULL, PRIMARY KEY (robot_id, mission_id))",
-            "INSERT INTO runs VALUES ('A1', 'm1', 'clean', 'home', 1, '[[[1,2]]]')",
-        ] {
-            store.connection.execute_unprepared(sql).await.expect("sql");
-        }
-        for _ in 0..2 {
-            SqliteFloorStore::migrate(&store.connection)
-                .await
-                .expect("migrate");
-        }
-        let rooms = store.rooms(&robot("A1")).await.expect("rooms");
-        assert_eq!(rooms[0].name, "Kitchen");
-        assert_eq!(rooms[0].map_version, None);
-        let runs = store.runs(&robot("A1")).await.expect("runs");
-        assert_eq!((runs[0].room, runs[0].point_count()), (None, 1));
     }
 }

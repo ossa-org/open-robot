@@ -289,7 +289,7 @@ export function playScene(scene: string) {
   if (scene === "connecting") {
     window.setTimeout(() => {
       dashboards.A = { ...dashboards.A, ...SCENES.mapping, link: "online" };
-      void emit("robot-changed", { robotId: "A" });
+      void emit("robot-changed", "A");
     }, CONNECTS_AFTER_MS);
   }
   if (scene === "exploring") {
@@ -297,13 +297,14 @@ export function playScene(scene: string) {
     window.setInterval(() => {
       steps += 1;
       dashboards.A = { ...dashboards.A, ...exploring(steps) };
-      void emit("robot-changed", { robotId: "A" });
+      void emit("robot-changed", "A");
     }, 1000);
   }
   let robots = scene === "empty" ? [] : [KITCHEN, UPSTAIRS];
 
   let layout: Layout = {
     names: [{ place: [-1_956, 2_147], name: "Living room" }],
+    labels: [],
     dividers: [],
     walls: [],
     gone: [],
@@ -318,7 +319,7 @@ export function playScene(scene: string) {
       const survey = { number: found + (resting ? 0 : 1), found, rooms: rooms.length, resting, refused: false, thorough };
       const phase = resting ? "returning" : "cleaning";
       dashboards[robotId] = { ...dashboards[robotId], phase, survey, availableCommands: ["pause", "stop", "dock"] };
-      void emit("robot-changed", { robotId });
+      void emit("robot-changed", robotId);
     };
     show(false);
     const timer = window.setInterval(() => {
@@ -342,7 +343,9 @@ export function playScene(scene: string) {
 
   mockWindows("main");
   mockIPC(
-    (command, payload) => {
+    (called, sent) => {
+      const { request } = (sent ?? {}) as { request?: { command: string; input?: object } };
+      const [command, payload] = request ? [request.command, request.input] : [called, sent];
       const args = (payload ?? {}) as { robotId: string; command: Command; name: string; thorough?: boolean };
       switch (command) {
         case "list_robots":
@@ -380,7 +383,7 @@ export function playScene(scene: string) {
             ...current,
             settings: current.settings.map((item) => (item.id === setting ? { ...item, value } : item)),
           };
-          void emit("robot-changed", { robotId: args.robotId });
+          void emit("robot-changed", args.robotId);
           return true;
         }
         case "rename_robot":

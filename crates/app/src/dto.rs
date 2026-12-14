@@ -63,6 +63,11 @@ pub struct DashboardView {
 }
 
 impl DashboardView {
+    pub fn battery_percent(&self) -> Option<u8> {
+        let status = self.snapshot.status.as_ref()?;
+        status.battery.map(|level| level.percent())
+    }
+
     pub fn from_snapshot(robot: &Robot, snapshot: RobotSnapshot) -> Self {
         let online = snapshot.link == LinkState::Online;
         let status = snapshot.status.as_ref().filter(|_| online);

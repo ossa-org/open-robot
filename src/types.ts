@@ -1,8 +1,13 @@
+/** How much a person may do with a robot. Each level includes the ones before it. */
+export type Level = "view" | "control" | "manage";
+
+/** Without a level everything is allowed, as it is on a desktop. */
 export type PairedRobot = {
   id: string;
   name: string | null;
   model: string | null;
   address: string;
+  level?: Level;
 };
 
 export type DiscoveredRobot = PairedRobot & {

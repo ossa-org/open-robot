@@ -1,0 +1,11 @@
+{
+  "protocol": 1,
+  "id": "open-robot",
+  "name": "Open Robot",
+  "version": "0.1.0",
+  "openHome": "0.1.0",
+  "description": "Roomba and Braava robots on your own network, without an account or a cloud",
+  "run": "bin/open-robot",
+  "view": true,
+  "metrics": ["robots", "robots_connected"]
+}

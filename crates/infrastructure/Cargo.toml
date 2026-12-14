@@ -5,12 +5,13 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [dependencies]
 open-robot-domain.workspace = true
 open-robot-app.workspace = true
+open-home-documents.workspace = true
 async-trait.workspace = true
-futures.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 thiserror.workspace = true
@@ -20,7 +21,7 @@ if-addrs = "0.16"
 openssl = { version = "0.10", features = ["vendored"] }
 tokio-openssl = "0.6"
 mqttbytes = "0.6"
-sea-orm = { version = "2", default-features = false, features = ["sqlx-sqlite", "runtime-tokio-native-tls", "macros"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "sqlite"] }
 bytes = "1"
 tracing = "0.1"
 

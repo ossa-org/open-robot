@@ -83,7 +83,7 @@ When the robot is stuck, lost or unreachable, the app says so in plain words, wi
 
 Every message to and from the robot is in the log, in words and as it was sent. Filter it, copy it, or export it for a bug report.
 
-There is more: several robots side by side, a 3D view of each, its settings, rooms it has already learned, a menu bar icon with its state, and a backup file for moving to another computer.
+There is more: several robots side by side, a 3D view of each, its settings, rooms it has already learned, a menu bar icon with its state, and a backup file for moving to another computer or into Open Home.
 
 ## Supported robots
 
@@ -117,11 +117,17 @@ Two things to know:
 - The robot takes one local connection at a time. While Open Robot is connected, the official app reaches the robot only through the cloud.
 - An export contains the robot passwords. Treat that file as a secret.
 
+### In Open Home
+
+Open Robot is also a plugin of [Open Home](https://github.com/ossa-org/open-home), a portal for your home that runs in a container and opens on a phone. In Open Home, choose **Add plugin** and take it from the catalog. A dashboard there can hold its live map, its controls, and a button that cleans one room.
+
+To bring your robots and maps along, choose **Export** in the desktop app and **Import** on the page of the plugin. The same file works the other way. A robot takes one connection, so quit the desktop app once the plugin has the robot.
+
 ### Building from source
 
 You need:
 
-- Rust 1.94 or newer, Node 22 or newer, and pnpm 10
+- Rust 1.94 or newer, Node 22 or newer, and pnpm 12
 - A C compiler and Perl, for the OpenSSL that is built into the app
 - On Linux, the [Tauri system packages](https://v2.tauri.app/start/prerequisites/#linux)
 

@@ -1,7 +1,7 @@
+import { host } from "#host";
 import { ArrowDown, ArrowUp, Copy, Download, Pause, Play } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { errorMessage, exportText, getTraffic } from "./api";
-import { pickLogPath } from "./native";
+import { errorMessage, getTraffic } from "./api";
 import { filterRows, KINDS, pretty, toJsonLines, toLines, toRow, type Kind, type Row } from "./traffic";
 
 const REFRESH_MS = 400;
@@ -139,12 +139,10 @@ export function LogView({ robotId }: { robotId: string }) {
   async function save() {
     const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
     const contents = toJsonLines(taken);
-    const path = await pickLogPath(`Open Robot ${stamp}.jsonl`);
-    if (path) {
-      await exportText(path, contents)
-        .then(() => setNote("Saved"))
-        .catch((reason) => setNote(errorMessage(reason)));
-    }
+    await host
+      .saveText(`Open Robot ${stamp}`, { name: "Log", endings: ["jsonl"] }, contents)
+      .then((isSaved) => isSaved && setNote("Saved"))
+      .catch((reason) => setNote(errorMessage(reason)));
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -270,7 +268,7 @@ export function LogView({ robotId }: { robotId: string }) {
           </div>
         </div>
         {shown.length === 0 ? (
-          <p className="log-empty">{rows.length === 0 ? "Nothing said yet" : "No match"}</p>
+          <p className="log-empty">{rows.length === 0 ? "No messages yet" : "No match"}</p>
         ) : null}
         {fresh > 0 ? (
           <button type="button" className="push log-fresh" onClick={follow}>
