@@ -155,10 +155,10 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
   const painted = useRef({ key: "", points: 0 });
   const drawn = useRef("");
   const paint = useRef<ReturnType<typeof paintOf> | null>(null);
-  const leaning = useRef({ turn: 0, tilt: REST_TILT });
+  const leaning = useRef<{ turn: number | null; tilt: number }>({ turn: null, tilt: REST_TILT });
   const viewAngle = isFlat
     ? { turn: square, tilt: Math.PI / 2, flat: 1 }
-    : { turn: square + leaning.current.turn, tilt: leaning.current.tilt, flat: 0 };
+    : { turn: leaning.current.turn ?? square, tilt: leaning.current.tilt, flat: 0 };
   const seen = useRef<Eye | null>(null);
   const goal = useRef<Eye | null>(null);
   const holding = useRef<Hold>("floor");
@@ -413,7 +413,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
       goal.current = { ...goal.current, distance: Math.min(goal.current.distance, FOLLOW_DISTANCE) };
     }
     if (next === "floor") {
-      leaning.current = { turn: 0, tilt: REST_TILT };
+      leaning.current = { turn: null, tilt: REST_TILT };
     }
     wake();
   }
@@ -578,13 +578,14 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
       setCut([cutFrom.current, spotIn(event)]);
     } else if (grabbed.current) {
       move(grabbed.current, placeUnder(event.clientX, event.clientY));
-    } else if (seen.current && goal.current && (event.movementX !== 0 || event.movementY !== 0)) {
+    } else if (seen.current && (event.movementX !== 0 || event.movementY !== 0)) {
       const turn = seen.current.turn - event.movementX * TURN_PER_PIXEL;
       const tilt = clamp(seen.current.tilt + event.movementY * TURN_PER_PIXEL, FLATTEST, STEEPEST);
-      leaning.current = { turn: turn - square, tilt };
-      goal.current = { ...goal.current, turn, tilt };
-      seen.current = { ...seen.current, turn, tilt };
-      wake();
+      if (holding.current === "floor") {
+        bind("free");
+      }
+      leaning.current = { turn, tilt };
+      put({ ...seen.current, turn, tilt });
     }
   }
 
