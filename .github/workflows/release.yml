@@ -92,6 +92,9 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
           for target in $TARGETS; do rustup target add "$target"; done
+      - name: Build OpenSSL with the Perl of Windows, not the one of Git
+        if: runner.os == 'Windows'
+        run: echo 'OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe' >> "$GITHUB_ENV"
       - name: Build the installers
         env:
           TARGET: ${{ matrix.target }}
