@@ -1,10 +1,11 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128@2x.png" width="112" alt="">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/banner-dark.svg">
+  <img src="docs/images/banner-light.svg" width="100%" alt="Open Robot. Your Roomba, from your desktop. A desktop computer, a laptop, Open Home and a phone let go of lines that lead far away, and connect to the Open Robot mark, a robot seen from above, instead.">
+</picture>
 
-# Open Robot
-
-Your Roomba, from your desktop. No account, no cloud.
+On your own network. No account, no cloud.
 
 [![CI](https://github.com/ossa-org/open-robot/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ossa-org/open-robot/actions/workflows/ci.yml)
 [![Release](https://github.com/ossa-org/open-robot/actions/workflows/release.yml/badge.svg)](https://github.com/ossa-org/open-robot/releases)
@@ -12,11 +13,6 @@ Your Roomba, from your desktop. No account, no cloud.
 [![Platforms](https://img.shields.io/badge/Platforms-macOS%20%7C%20Windows%20%7C%20Linux-555?labelColor=333)](#getting-started)
 
 [Why](#why) · [How it works](#how-it-works) · [What it does](#what-it-does) · [Supported robots](#supported-robots) · [Getting started](#getting-started) · [Contributing](#contributing)
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.jpg">
-  <img src="docs/images/map-light.jpg" alt="The map: a model of a home with estimated walls and furniture, the rooms with their size, a heatmap of one cleaning run, and the robot on its base">
-</picture>
 
 </div>
 
@@ -42,6 +38,11 @@ Rust does the talking and the storing. The interface is React and three.js in a 
 ## What it does
 
 ### See where it has been
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/map-dark.jpg">
+  <img src="docs/images/map-light.jpg" alt="The map: a model of a home with estimated walls and furniture, the rooms with their size, a heatmap of one cleaning run, and the robot on its base">
+</picture>
 
 Open Robot records the robot's position while it drives and builds a model of the floor from it. The heatmap shows where it passed once and where it kept coming back. Turn the model, zoom in, or go back to an earlier run.
 
