@@ -187,17 +187,28 @@ fn home_addresses() -> Vec<Ipv4Addr> {
 }
 
 /// Asks every address for itself. Addresses that nobody has are no errors.
+///
+/// Linux holds a question to an address nobody has for seconds, and a socket with too many of them
+/// cannot send. So a few addresses share a socket, and all of them are asked side by side.
 async fn sweep(targets: &[SocketAddrV4]) -> Result<Vec<DiscoveredRobot>, AppError> {
+    let bursts = targets.chunks(SWEEP_BURST).zip(0_u32..);
+    let asking = bursts.map(|(burst, turn)| ask_all(burst, SWEEP_PAUSE * turn));
+    let robots = futures::future::try_join_all(asking).await?;
+    Ok(robots.into_iter().flatten().collect())
+}
+
+async fn ask_all(
+    targets: &[SocketAddrV4],
+    rest: Duration,
+) -> Result<Vec<DiscoveredRobot>, AppError> {
+    sleep(rest).await;
     let socket = UdpSocket::bind(SocketAddrV4::new(Ipv4Addr::UNSPECIFIED, 0))
         .await
         .map_err(|error| AppError::Discovery(error.to_string()))?;
     let mut robots = Vec::new();
     for _ in 0..SWEEPS {
-        for burst in targets.chunks(SWEEP_BURST) {
-            for target in burst {
-                let _ = socket.send_to(DISCOVERY_PAYLOAD, target).await;
-            }
-            sleep(SWEEP_PAUSE).await;
+        for target in targets {
+            let _ = socket.send_to(DISCOVERY_PAYLOAD, target).await;
         }
         let until = Instant::now() + SWEEP_WAIT;
         robots.extend(answers(&socket, until, DiscoveryMethod::LanScan).await);
@@ -364,5 +375,18 @@ mod tests {
         let found = sweep(&targets).await.expect("sweep");
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].discovery_method, DiscoveryMethod::LanScan);
+    }
+
+    /// Only Linux makes the questions wait, and only when there are more than one network can have.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn addresses_that_nobody_has_do_not_hold_up_the_search() {
+        let networks =
+            open_robot_app::LocalNetworkPort::list_ipv4_networks(&crate::SystemNetworkInterfaces);
+        let networks = networks.await.expect("networks");
+        let near = networks.iter().flat_map(|one| one.subnet.scan_targets());
+        let begun = Instant::now();
+        sweep(&asked(near)).await.expect("sweep");
+        assert!(begun.elapsed() < SWEEP_WAIT * 2 + Duration::from_secs(1));
     }
 }
