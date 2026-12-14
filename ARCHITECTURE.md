@@ -92,7 +92,7 @@ The domain phase rules describe what a phase usually allows. The control command
 
 ### Menu bar
 
-`src-tauri/src/tray` shows the most pressing state among the paired robots: not connected, at rest, working, or in need of help. The icon is drawn in `mark.rs` with the geometry of `icons/logo.svg`, and its ring turns while a robot works. The menu offers the commands the robot accepts now. It is refreshed when a robot reports and when the interface lists the robots again.
+`src-tauri/src/tray` shows the most pressing state among the paired robots: not connected, at rest, working, or in need of help. The icon is drawn in `mark.rs`: an open ring around a button, and the ring turns while a robot works. The menu offers the commands the robot accepts now. It is refreshed when a robot reports and when the interface lists the robots again.
 
 ## Robot protocol
 

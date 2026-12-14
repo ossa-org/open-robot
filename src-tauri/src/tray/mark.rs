@@ -1,5 +1,4 @@
-//! Draws the app's mark for the menu bar: an open ring around a button, like the one in
-//! `icons/logo.svg`.
+//! Draws the state of the robots for the menu bar: an open ring around a button.
 
 use tauri::image::Image;
 

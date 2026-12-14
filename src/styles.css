@@ -127,12 +127,8 @@ button {
   opacity: 0;
 }
 
-.logo-ring {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 7;
-  stroke-linecap: round;
-  transform-origin: 32px 32px;
+.logo-mark {
+  transform-origin: 120px 120px;
   animation: turn 800ms cubic-bezier(0.6, 0, 0.2, 1);
 }
 
@@ -1277,7 +1273,7 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .logo-ring {
+  .logo-mark {
     animation: none;
   }
 
