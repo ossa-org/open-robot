@@ -11,6 +11,12 @@ const rust = import.meta.glob<string>(["../crates/plugin/src/thing.rs", "../crat
   eager: true,
 });
 
+const domain = import.meta.glob<string>(["../crates/domain/src/notice.rs", "../crates/domain/src/fault.rs"], {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
 const find = (files: Record<string, string>, pattern: RegExp) =>
   Object.values(files).flatMap((text) => [...text.matchAll(pattern)].map(([, words]) => words));
 const gaps = (words: string) => [...words.matchAll(/{{(\w+)}}/g)].map(([, name]) => name).sort();
@@ -18,8 +24,9 @@ const said = [
   ...find(code, /\bt\(\s*"([^"]+)"/g),
   ...find(code, /\bt\(\s*[\w.]+ \? "([^"]+)"/g),
   ...find(rust, /\.titled\("([^"]+)"\)/g),
-  ...find(rust, /(?:shown|Spec::new|description)\("([A-Z][^"]+)"/g),
+  ...find(rust, /(?:shown|hidden|Spec::new|description)\("([A-Z][^"]+)"/g),
   ...find(rust, /\("[a-z]+", "([^"]+)"\)[,\]]/g),
+  ...find(domain, /(?:=>|title:) "([A-Z][^"]+)"/g),
   ...find(rust, /RobotCommand::\w+ => "([^"]+)"/g),
 ];
 
@@ -45,7 +52,7 @@ describe.each(Object.entries(all))("%s", (_, words) => {
 it("fills the names in and keeps words that nobody translated", async () => {
   await speak("pl");
   expect(t("Battery {{percent}}%", { percent: 40 })).toBe("Bateria 40%");
-  expect(t("Battery cell imbalance")).toBe("Battery cell imbalance");
+  expect(t("Error 999")).toBe("Error 999");
   expect(statusText({ link: "online", phase: "cleaning" } as Dashboard)).toBe("Sprząta");
   expect(runLabel({} as Run, true)).toBe("Teraz");
   expect(locale()).toBe("pl");

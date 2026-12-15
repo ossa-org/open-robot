@@ -32,7 +32,7 @@ import { runLabel, type Mood, type Motion } from "./model";
 import { keepSurvey, type Survey } from "./plan";
 import { buildFloor, disposeFloor, LANE_POINTS, paintFloor, type Floor } from "./robot/floor";
 import type { Look } from "./robot/looks";
-import { isDark } from "./robot/RobotPicture";
+import { isDark } from "./dark";
 import { develop, photographFloor } from "./robot/studio";
 import { RoomLabels } from "./RoomLabels";
 import { divideRooms, type Threshold } from "./rooms";
@@ -65,7 +65,7 @@ const FRAME_STEP_MM = 1000;
 const EASE_MS = 130;
 
 /** A map without tools, for a place too small for them. Its margins are its own. */
-export type FixedLook = { flat: boolean; walls: boolean; heated: boolean; inset: typeof INSET };
+export type FixedLook = { flat: boolean; walls: boolean; names: boolean; heated: boolean; inset: typeof INSET };
 
 type FloorMapProps = {
   past: Run[];
@@ -642,7 +642,7 @@ export function FloorMap({ past, current, pose, docked, mood, motion, look, empt
         onDoubleClick={onDoubleClick}
         onKeyDown={onKeyDown}
       />
-      {walls && !cutting ? (
+      {walls && !cutting && (fixed?.names ?? true) ? (
         <RoomLabels
           ref={labels}
           fixed={editing}

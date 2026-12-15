@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { MenuChoice } from "./host";
-import { NO_LAYOUT } from "./layout";
+import { NO_LAYOUT, type Layout } from "./layout";
 import { failure, fakeHost } from "./testing/host";
 import { dashboard, DUSTY, UPSTAIRS } from "./testing/robots";
-import type { Dashboard, PairedRobot } from "./types";
+import type { Dashboard, PairedRobot, Run } from "./types";
 
 const home = vi.hoisted(() => ({ current: null as unknown as ReturnType<typeof fakeHost> }));
 
@@ -15,8 +15,20 @@ vi.mock("#host", () => ({
     return home.current.host;
   },
 }));
-vi.mock("./robot/RobotPicture", () => ({ RobotPicture: () => null, isDark: () => false }));
-vi.mock("./FloorMap", () => ({ FloorMap: () => <div role="img" aria-label="The map" /> }));
+vi.mock("./robot/RobotPicture", () => ({ RobotPicture: () => null }));
+vi.mock("./FloorMap", () => ({
+  FloorMap: ({ onLayout, onClean, layout }: { onLayout: (next: Layout) => void; onClean: (number: number) => void; layout: Layout }) => (
+    <div role="img" aria-label="The map">
+      <button type="button" onClick={() => onLayout({ ...layout, names: [{ place: [1_000, 1_000], name: "Kitchen" }] })}>
+        Name a room
+      </button>
+      <button type="button" onClick={() => onClean(7)}>
+        Clean room 7
+      </button>
+      {layout.names.map(({ name }) => name).join()}
+    </div>
+  ),
+}));
 
 let robots: PairedRobot[];
 let boards: Record<string, Dashboard>;
@@ -215,6 +227,123 @@ describe("the list of robots", () => {
   });
 });
 
+describe("a robot with a map", () => {
+  const LOOP = [0, 0, 5_000, 0, 5_000, 4_000, 0, 4_000, 0, 300, 4_700, 300, 4_700, 3_700, 300, 3_700, 300, 600];
+  const RUN: Run = { id: "r", kind: "clean", mapId: "m", startedAt: 1, segments: [LOOP] };
+  let layout: Layout;
+
+  beforeEach(() => {
+    layout = NO_LAYOUT;
+    boards.A1 = dashboard({ mapId: "m", rooms: [{ id: "7", name: "Room 7" }] });
+    answer("get_runs", () => [RUN]);
+    answer("get_layout", () => layout);
+    answer("save_layout", () => null);
+  });
+
+  it("keeps what a person told about the rooms", async () => {
+    render(<App />);
+    await userEvent.click(await button("Name a room"));
+    expect(await screen.findByText(/Kitchen/)).toBeTruthy();
+    expect(asked("save_layout")).toHaveLength(1);
+  });
+
+  it("puts the rooms back when they could not be kept", async () => {
+    answer("save_layout", () => {
+      throw failure("storage", "The disk is full");
+    });
+    render(<App />);
+    await userEvent.click(await button("Name a room"));
+    expect(await screen.findByText("The disk is full")).toBeTruthy();
+    expect(screen.queryByText(/Kitchen/)).toBeNull();
+  });
+
+  it("is sent to a room from the map, and by the name that a person gave it", async () => {
+    layout = { ...NO_LAYOUT, numbers: [{ place: [2_500, 2_000], number: 7 }], names: [{ place: [2_500, 2_000], name: "Salon" }] };
+    render(<App />);
+    await userEvent.click(await button("Clean room 7"));
+    await userEvent.click(await button("Choose a room"));
+    choose("Salon");
+    await waitFor(() => expect(asked("control_robot")).toHaveLength(2));
+    expect(asked("control_robot")[1]).toEqual({ robotId: "A1", command: "start", regionId: "7" });
+    await waitFor(() => expect(asked("save_layout").length).toBeGreaterThan(0), { timeout: 4_000 });
+    expect(JSON.stringify(asked("save_layout")[0])).toContain('"labels":[{"number":7,"name":"Salon"}]');
+  });
+
+  it.each([
+    ["done", 2, 2, "2 of 2 rooms recognized"],
+    ["done", 1, 2, "Start again to look for the others."],
+    ["refused", 0, 2, "The robot refused its rooms"],
+    ["needsHelp", 1, 2, "The robot needs help"],
+  ])("looks for its rooms and tells how it ended: %s, %d of %d", async (end, found, rooms, words) => {
+    answer("recognize_rooms", () => ({ end, found, rooms }));
+    render(<App />);
+    await button("Name a room");
+    await userEvent.click(await button("More"));
+    choose("Recognize Rooms…");
+    await userEvent.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Start" }));
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(asked("recognize_rooms")).toHaveLength(1);
+  });
+
+  it("says nothing when a person ended the search, and says why it failed", async () => {
+    answer("recognize_rooms", () => ({ end: "stopped", found: 0, rooms: 2 }));
+    layout = { ...NO_LAYOUT, numbers: [{ place: [2_500, 2_000], number: 7 }] };
+    render(<App />);
+    await button("Name a room");
+    const start = async () => {
+      await userEvent.click(await button("More"));
+      choose("Map Every Room…");
+      await userEvent.click(await within(await screen.findByRole("dialog", { name: "Map every room" })).findByRole("button", { name: "Start" }));
+    };
+    await start();
+    expect(screen.queryByText(/rooms mapped/)).toBeNull();
+    answer("recognize_rooms", () => {
+      throw failure("not-connected", "The robot is busy");
+    });
+    await start();
+    expect(await screen.findByText("The robot is busy")).toBeTruthy();
+  });
+
+  it("shows how far the search is, and stops it", async () => {
+    boards.A1 = dashboard({ mapId: "m", survey: { number: 3, found: 1, rooms: 4, resting: false, refused: false, thorough: true } });
+    render(<App />);
+    expect(await screen.findByText("Mapping rooms: 1 of 4")).toBeTruthy();
+    expect(screen.getByText("Cleaning room 3")).toBeTruthy();
+    await userEvent.click(await button("Stop"));
+    expect(asked("control_robot")).toEqual([{ robotId: "A1", command: "dock", regionId: null }]);
+    boards.A1 = dashboard({ mapId: "m", survey: { number: 3, found: 1, rooms: 4, resting: true, refused: false, thorough: false } });
+    home.current.changed("A1");
+    expect(await screen.findByText("Returning to the base")).toBeTruthy();
+    boards.A1 = dashboard({ mapId: "m", survey: { number: 3, found: 1, rooms: 4, resting: true, refused: true, thorough: false } });
+    home.current.changed("A1");
+    expect(await screen.findByText("The robot refused room 3")).toBeTruthy();
+  });
+
+  it("is exported, and goes from the map to the robot and to the log", async () => {
+    answer("get_traffic", () => []);
+    render(<App />);
+    await button("Name a room");
+    await userEvent.click(await button("More"));
+    choose("Export Map…");
+    await waitFor(() => expect(home.current.host.saveText).toHaveBeenCalledWith("Dusty map", expect.anything(), expect.stringContaining("{")));
+    await userEvent.click(await button("Robot"));
+    expect(screen.queryByRole("img", { name: "The map" })).toBeNull();
+    await userEvent.click(await button("Log"));
+    expect(await screen.findByText("No messages yet")).toBeTruthy();
+    expect(localStorage.getItem("view")).toBe("robot");
+  });
+
+  it("says when its layout cannot be read", async () => {
+    answer("get_layout", () => {
+      throw failure("storage", "The disk is full");
+    });
+    render(<App />);
+    expect(await screen.findByText("The disk is full")).toBeTruthy();
+    await userEvent.click(await button("Name a room"));
+    expect(asked("save_layout")).toHaveLength(0);
+  });
+});
+
 describe("on a desktop", () => {
   let press: (id: string) => void;
 
@@ -272,5 +401,33 @@ describe("on a desktop", () => {
     robots = [DUSTY, UPSTAIRS];
     press("import");
     expect(await screen.findByText("Upstairs")).toBeTruthy();
+  });
+
+  it("does what the menu bar says", async () => {
+    await open();
+    press("details");
+    expect(await screen.findByRole("complementary", { name: "Details" })).toBeTruthy();
+    press("sidebar");
+    await waitFor(() => expect(screen.queryByRole("complementary", { name: "Robots" })).toBeNull());
+    press("rooms");
+    press("every-room");
+    press("exportMap");
+    press("unknown");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    press("map");
+    expect(await screen.findByRole("dialog", { name: "Build a new map" })).toBeTruthy();
+    await userEvent.click(await button("Cancel"));
+    press("add");
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("says why an import or an export failed", async () => {
+    await open();
+    vi.mocked(home.current.host.menuBar!.importAll).mockRejectedValueOnce(failure("backup", "This is no backup"));
+    press("import");
+    expect(await screen.findByText("This is no backup")).toBeTruthy();
+    vi.mocked(home.current.host.menuBar!.exportAll).mockRejectedValueOnce(failure("storage", "The disk is full"));
+    press("export");
+    expect(await screen.findByText("The disk is full")).toBeTruthy();
   });
 });

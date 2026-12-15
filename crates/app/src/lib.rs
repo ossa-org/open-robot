@@ -8,8 +8,9 @@ mod services;
 mod summary;
 mod surveys;
 
-#[cfg(test)]
-mod testing;
+/// A made-up robot and stores in memory, for the tests of this crate and of those above it.
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 
 #[cfg(test)]
 mod tests;

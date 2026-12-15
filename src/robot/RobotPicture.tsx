@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
+import { isDark } from "../dark";
 import type { Mood, Motion } from "../model";
 import { lookOf } from "./looks";
 import { develop, FLOOR_ROOM, photograph } from "./studio";
@@ -24,12 +25,6 @@ const LEVELS = [
 
 const approach = (from: number, to: number, step: number) =>
   from < to ? Math.min(to, from + step) : Math.max(to, from - step);
-
-/** Dark robots need more light around them to stand out from a dark window. */
-export function isDark(element: Element): boolean {
-  const scheme = getComputedStyle(element).colorScheme;
-  return scheme === "dark" || (scheme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-}
 
 type RobotPictureProps = {
   sku: string | null | undefined;

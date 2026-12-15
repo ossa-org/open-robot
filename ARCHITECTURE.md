@@ -31,6 +31,7 @@ flowchart LR
 | `crates/plugin` | Robots as things of Open Home, who may ask for what, the view over HTTP, the package |
 | `src-tauri` | App state, the command bridge, the menu bar, the `robot-changed` and `menu` events |
 | `src` | Sidebar, robot screen with the map, details panel |
+| `src/widgets` | What a robot shows on a dashboard of Open Home, each in the sizes it has |
 | `workbench` | Development page that runs `src` against made-up robots. Not shipped |
 
 The robot session in `crates/infrastructure/src/gateway` is layered. Each layer only knows the one below it.
@@ -133,7 +134,7 @@ An export is an archive of all documents, passwords included. It is JSON in a fi
 
 ## In Open Home
 
-Each robot is a thing with its status, its battery and the actions that fit its state. Its cards and buttons on a dashboard are drawn by Open Home, the detail view is `src` in a sandboxed frame. Open Home lists the robots in its own sidebar, so `Sidebar.tsx` is for the desktop only. The action `clean-room` takes a room by its name, and the widget `map` is `src/MapWidget.tsx`, the same map without its tools. The frame has no cookies and no storage. Every request carries who is asking, and `crates/plugin/src/rights.rs` says which level it takes:
+Each robot is a thing with its status, its battery and the actions that fit its state. The detail view is `src` in a sandboxed frame, and so is each widget. Open Home lists the robots in its own sidebar, so `Sidebar.tsx` is for the desktop only. The action `clean-room` takes a room by its name, so a scene of Open Home can start it. The widgets `robot`, `cleanings`, `rooms` and `map` are in `src/widgets`, and `main.tsx` loads either them or the app. `crates/plugin/src/thing.rs` lists their sizes and their settings. The map is the one of the robot screen without its tools. The frame has no cookies and no storage. Every request carries who is asking, and `crates/plugin/src/rights.rs` says which level it takes:
 
 | Level | What it opens |
 | --- | --- |

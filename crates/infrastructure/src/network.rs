@@ -36,3 +36,20 @@ impl LocalNetworkPort for SystemNetworkInterfaces {
         .map_err(|error| AppError::Network(error.to_string()))?
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn the_computer_itself_is_not_a_network() {
+        let networks = SystemNetworkInterfaces
+            .list_ipv4_networks()
+            .await
+            .expect("networks");
+        for network in networks {
+            assert!(!network.interface_name.is_empty());
+            assert!(!network.subnet.broadcast_address().is_loopback());
+        }
+    }
+}

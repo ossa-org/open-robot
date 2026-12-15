@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+futures.workspace = true
 open-robot-domain.workspace = true
 open-robot-app.workspace = true
 open-home-documents.workspace = true

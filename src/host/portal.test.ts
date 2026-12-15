@@ -136,3 +136,10 @@ it("saves a file under its name and ending, and lets go of it later", async () =
   expect(letGo).toHaveBeenCalledOnce();
   vi.useRealTimers();
 });
+
+it("asks the portal for the whole page of the robot", () => {
+  const post = vi.spyOn(window.parent, "postMessage").mockImplementation(() => undefined);
+  host.openRobot?.();
+  expect(post).toHaveBeenCalledWith({ openHome: 1, open: true }, "*");
+  post.mockRestore();
+});

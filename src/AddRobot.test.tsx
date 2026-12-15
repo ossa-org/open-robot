@@ -132,6 +132,25 @@ describe("searching", () => {
     expect(await button("Dusty")).toBeTruthy();
   });
 
+  it("takes an address while another robot was found, and says when nobody is there", async () => {
+    const far = { ...DUSTY, id: "B2", name: "Attic", address: "10.0.5.7" };
+    home.current.answers.discover_robots = (input) => {
+      const address = JSON.stringify(input ?? {});
+      return address.includes("10.0.5.7") ? [far] : address.includes("10.0.5.9") ? [] : [DUSTY];
+    };
+    const { onPaired } = open();
+    const field = await screen.findByLabelText("Address of the robot");
+    expect(await button("Dusty")).toBeTruthy();
+    await userEvent.type(field, "10.0.5.9{Enter}");
+    expect(await screen.findByText("No robot answered at this address.")).toBeTruthy();
+    expect(await button("Dusty")).toBeTruthy();
+    await userEvent.clear(field);
+    await userEvent.type(field, "10.0.5.7{Enter}");
+    await userEvent.click(await button("Attic"));
+    await waitFor(() => expect(onPaired).toHaveBeenCalled());
+    expect(asked("pair_robot")[0][1]).toMatchObject({ address: "10.0.5.7" });
+  });
+
   it("says when nobody answers at an address", async () => {
     home.current.answers.discover_robots = () => [];
     open();

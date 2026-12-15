@@ -143,9 +143,11 @@ function family(sku: string | null | undefined) {
   return null;
 }
 
+export const lookIdOf = (sku: string | null | undefined): LookId => family(sku)?.look ?? "generic";
+
 /** The drawing for a stock number such as `i755840`. Unknown robots get a plain round one. */
 export function lookOf(sku: string | null | undefined): Look {
-  return LOOKS[family(sku)?.look ?? "generic"];
+  return LOOKS[lookIdOf(sku)];
 }
 
 /** The name people know a stock number by, or the stock number itself. */

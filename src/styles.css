@@ -1446,9 +1446,282 @@ button {
   background: none;
 }
 
+[data-frame="widget"] body {
+  user-select: none;
+}
+
+[data-frame="widget"] :is(strong, b) {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-frame="widget"] strong {
+  font-size: 14px;
+}
+
+[data-frame="widget"] small {
+  font-size: 13px;
+  color: var(--text-soft);
+}
+
+[data-frame="widget"] .status {
+  margin: 0;
+  color: var(--tone);
+}
+
+.face .status[data-lines="2"] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+.face {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  height: 100%;
+  padding: 10px;
+  text-align: center;
+}
+
+.face.row {
+  grid-auto-flow: column;
+  align-items: center;
+}
+
+.face-rest {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  border-radius: 22px;
+}
+
+.face-rest:focus-visible {
+  outline-offset: -3px;
+}
+
+[data-frame="widget"] :is(.controls, .rooms) {
+  position: relative;
+  z-index: 3;
+}
+
+.words {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+
+.row .words {
+  justify-items: start;
+  max-width: 98px;
+}
+
+.words > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.words > .whole {
+  white-space: normal;
+}
+
+.figure {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--press);
+}
+
+.badge[data-size="medium"] {
+  width: 60px;
+  height: 60px;
+}
+
+.badge[data-size="large"] {
+  width: 78px;
+  height: 78px;
+}
+
+.badge[data-tone="warning"] {
+  color: var(--signal);
+}
+
+.dial {
+  display: grid;
+  place-items: center;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+
+  & path {
+    fill: none;
+    stroke: var(--press);
+    stroke-linecap: round;
+  }
+
+  & .full {
+    stroke: var(--ink);
+  }
+}
+
+.face .under {
+  z-index: 1;
+  margin-top: -30px;
+  max-width: 100%;
+}
+
+.halves {
+  grid-template-columns: 150px 170px;
+  align-items: center;
+}
+
+.halves .stack,
+.face.stack {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.halves .words {
+  max-width: 170px;
+}
+
+[data-frame="widget"] .controls {
+  gap: 4px;
+}
+
+[data-frame="widget"] .control {
+  width: 48px;
+  height: 42px;
+}
+
+[data-frame="widget"] .control-main {
+  width: 64px;
+}
+
+.week header {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: 316px;
+
+  & .figure {
+    font-size: 28px;
+    line-height: 1.15;
+  }
+
+  & :first-child {
+    text-align: start;
+  }
+
+  & :last-child {
+    text-align: end;
+  }
+}
+
+.week ol {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: end;
+  width: 308px;
+  height: 92px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week li {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+
+.week i {
+  width: 22px;
+  border-radius: 7px;
+  background: var(--ink);
+}
+
+.week i[data-empty="true"] {
+  background: var(--press);
+}
+
+.week li small {
+  font-size: 12px;
+}
+
+.rooms {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 80px;
+}
+
+.rooms button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.rooms button:active:not(:disabled) .badge {
+  filter: brightness(0.88);
+}
+
+.rooms [aria-pressed="true"] .badge {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.rooms small {
+  max-width: 76px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .map-widget {
   position: relative;
   height: 100%;
+}
+
+.map-widget[data-look="plan"] {
+  --paper: var(--tile, light-dark(#f4f4f4, #2a2a2a));
+}
+
+.map-place {
+  position: relative;
+  height: 100%;
+}
+
+.map-widget[data-size="large"] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: 6px;
+  padding: 16px 8px;
+
+  & strong {
+    font-size: 17px;
+  }
+
+  & .map-place {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
 }
 
 .map-widget .welcome {
@@ -1462,13 +1735,7 @@ button {
 .map-widget footer {
   position: absolute;
   inset: auto 12px 12px;
-  display: grid;
-  justify-items: center;
-  font-size: 13px;
-}
-
-.map-widget footer strong {
-  font-weight: 500;
+  pointer-events: none;
 }
 
 @media (pointer: coarse) {

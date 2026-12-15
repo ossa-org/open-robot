@@ -7,6 +7,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: "happy-dom",
+      include: ["src/**/*.test.{ts,tsx}"],
       setupFiles: ["src/testing/setup.ts"],
       restoreMocks: true,
       coverage: {
@@ -15,9 +16,9 @@ export default mergeConfig(
         exclude: ["src/**/*.test.{ts,tsx}", "src/testing/**", "src/**/*.d.ts"],
         reporter: ["text", "html", "lcov"],
         thresholds: {
-          lines: 59,
-          functions: 62,
-          branches: 56,
+          lines: 93,
+          functions: 93,
+          branches: 87,
           "src/host/portal.ts": { lines: 100, functions: 100, branches: 85 },
           "src/AddRobot.tsx": { lines: 100, functions: 100, branches: 95 },
         },

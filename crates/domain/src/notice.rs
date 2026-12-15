@@ -205,4 +205,27 @@ mod tests {
         assert_eq!(refusal_text(68), None);
         assert_eq!(refusal_text(0), None);
     }
+
+    #[test]
+    fn a_robot_that_will_not_start_says_why() {
+        for code in 1..=100 {
+            let notice = Notice::pick(NoticeInput {
+                not_ready: code,
+                ..quiet(&MissionPhase::Docked)
+            });
+            assert_eq!(notice.map(|one| one.title).as_deref(), refusal_text(code));
+        }
+        assert_eq!(refusal_text(7), Some("Put the bin back"));
+        assert_eq!(refusal_text(28), Some("Restart the robot"));
+        assert_eq!(refusal_text(99), None);
+    }
+
+    #[test]
+    fn a_fault_without_a_name_shows_its_number() {
+        let notice = Notice::pick(NoticeInput {
+            fault: Fault::from_code(999),
+            ..quiet(&MissionPhase::Stuck)
+        });
+        assert_eq!(notice.map(|one| one.title).as_deref(), Some("Error 999"));
+    }
 }

@@ -72,3 +72,34 @@ impl AppError {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_interface_can_tell_failures_apart() {
+        let id = || "A1".to_owned();
+        for (error, code) in [
+            (AppError::Unreachable(id()), "unreachable"),
+            (AppError::Refusing(id()), "unreachable"),
+            (AppError::PasswordRejected, "needs-pairing"),
+            (AppError::MissingCredentials(id()), "needs-pairing"),
+            (AppError::StaleCredentials(id()), "needs-pairing"),
+            (AppError::RobotNotConnected(id()), "not-connected"),
+            (AppError::Pairing(id()), "pairing"),
+            (AppError::PasswordRefused, "password-refused"),
+            (AppError::NoMap, "other"),
+        ] {
+            assert_eq!(error.code(), code, "{error}");
+        }
+    }
+
+    #[test]
+    fn the_technical_cause_is_only_for_the_log() {
+        let error = AppError::Unreachable("os error 64".to_owned());
+        assert!(error.cause().ends_with("os error 64"));
+        assert!(!error.to_string().contains("os error"));
+        assert_eq!(AppError::NoMap.cause(), AppError::NoMap.to_string());
+    }
+}
